@@ -1,0 +1,2040 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0d9488" />
+  <title>VibeSync — No-Number Code Messenger</title>
+  <!-- FULLSTACK_ASSETS_START -->
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+  <script src="/socket.io/socket.io.js"></script>
+  <!-- FULLSTACK_ASSETS_END -->
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg-grad: linear-gradient(135deg, #059669 0%, #0d9488 48%, #4f46e5 100%);
+      --accent-1: #0d9488;
+      --accent-2: #4f46e5;
+      --bubble-me: linear-gradient(135deg, #059669 0%, #0d9488 100%);
+      --chat-bg: #eef7f4;
+    }
+    [data-theme="aurora"] {
+      --bg-grad: linear-gradient(135deg, #4f46e5 0%, #9333ea 50%, #ec4899 100%);
+      --accent-1: #6366f1;
+      --accent-2: #ec4899;
+      --bubble-me: linear-gradient(135deg, #4f46e5 0%, #9333ea 100%);
+      --chat-bg: #f3f1ff;
+    }
+    [data-theme="sunset"] {
+      --bg-grad: linear-gradient(135deg, #f97316 0%, #ec4899 52%, #8b5cf6 100%);
+      --accent-1: #f97316;
+      --accent-2: #ec4899;
+      --bubble-me: linear-gradient(135deg, #f97316 0%, #ec4899 100%);
+      --chat-bg: #fff5f2;
+    }
+    [data-theme="cyber"] {
+      --bg-grad: linear-gradient(135deg, #0f172a 0%, #2563eb 55%, #06b6d4 100%);
+      --accent-1: #06b6d4;
+      --accent-2: #2563eb;
+      --bubble-me: linear-gradient(135deg, #1d4ed8 0%, #0891b2 100%);
+      --chat-bg: #eef6fb;
+    }
+    body {
+      font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #e2e8f0;
+      color: #0f172a;
+      margin: 0;
+    }
+    .brand-grad { background: var(--bg-grad); }
+    .bubble-me { background: var(--bubble-me); }
+    .wa-wallpaper {
+      background-color: var(--chat-bg);
+      background-image: radial-gradient(rgba(15, 23, 42, 0.06) 1px, transparent 1px);
+      background-size: 18px 18px;
+    }
+    .pulse-ring {
+      animation: pulseRing 1.6s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+    }
+    @keyframes pulseRing {
+      0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.55); }
+      70% { transform: scale(1); box-shadow: 0 0 0 14px rgba(16, 185, 129, 0); }
+      100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+    }
+    @keyframes ringShake {
+      0%, 100% { transform: rotate(0deg); }
+      20% { transform: rotate(-14deg); }
+      40% { transform: rotate(14deg); }
+      60% { transform: rotate(-10deg); }
+      80% { transform: rotate(10deg); }
+    }
+    .ring-shake { animation: ringShake 0.65s ease-in-out infinite; }
+    .secret-blur {
+      filter: blur(6px);
+      user-select: none;
+      cursor: pointer;
+      transition: filter 0.25s ease;
+    }
+    .secret-blur.revealed { filter: none; user-select: auto; }
+    .sheet-cell:focus { outline: 2px solid var(--accent-1); background: #ffffff; z-index: 2; }
+    .safe-pb { padding-bottom: max(0.5rem, env(safe-area-inset-bottom)); }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.45); border-radius: 999px; }
+  </style>
+</head>
+<body class="h-[100dvh] flex flex-col overflow-hidden" data-theme="emerald">
+
+  <!-- TOP HEADER BAR -->
+  <header class="brand-grad text-white shadow-md shrink-0 z-30">
+    <div class="max-w-[1680px] mx-auto px-3 sm:px-5 h-14 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-white/20 backdrop-blur flex items-center justify-center shrink-0">
+          <svg class="w-6 h-6" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+            <path d="M16 3C8.82 3 3 8.37 3 15c0 2.66.94 5.12 2.53 7.1L4 29l7.15-1.56A13.6 13.6 0 0 0 16 27c7.18 0 13-5.37 13-12S23.18 3 16 3Z" fill="white" fill-opacity="0.22" stroke="white" stroke-width="1.8"/>
+            <path d="M11 12.5L16 19.5L21 12.5" stroke="#fde047" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="24" cy="8" r="3" fill="#4ade80"/>
+          </svg>
+        </div>
+        <div class="leading-tight truncate">
+          <div class="font-extrabold tracking-tight text-base sm:text-lg flex items-center gap-1.5">
+            <span>VibeSync</span>
+            <span class="hidden sm:inline-block text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-white/20">No-Number Messenger</span>
+          </div>
+          <p class="text-[11px] text-white/85 hidden md:block" data-i18n="tagline">Code-Only Calls &amp; Chat + Live Sheet, Whiteboard, Tasks &amp; Secret Messages</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <div class="hidden sm:flex items-center gap-1 bg-white/15 px-2 py-1 rounded-full" title="Switch Theme">
+          <button type="button" data-set-theme="emerald" class="w-4 h-4 rounded-full bg-gradient-to-tr from-emerald-500 to-indigo-500 ring-2 ring-white transition hover:scale-110" aria-label="Emerald Theme"></button>
+          <button type="button" data-set-theme="aurora" class="w-4 h-4 rounded-full bg-gradient-to-tr from-indigo-500 to-pink-500 ring-1 ring-white/60 transition hover:scale-110" aria-label="Aurora Theme"></button>
+          <button type="button" data-set-theme="sunset" class="w-4 h-4 rounded-full bg-gradient-to-tr from-orange-500 to-pink-500 ring-1 ring-white/60 transition hover:scale-110" aria-label="Sunset Theme"></button>
+          <button type="button" data-set-theme="cyber" class="w-4 h-4 rounded-full bg-gradient-to-tr from-slate-900 to-cyan-400 ring-1 ring-white/60 transition hover:scale-110" aria-label="Cyber Theme"></button>
+        </div>
+
+        <button id="btn-header-dialer" type="button" class="hidden px-2.5 py-1.5 rounded-lg bg-white/20 hover:bg-white/30 text-white text-xs font-bold transition flex items-center gap-1.5">
+          <i data-lucide="phone-forwarded" class="w-3.5 h-3.5"></i>
+          <span class="hidden md:inline" data-i18n="dialCode">Call by Code</span>
+        </button>
+
+        <button id="btn-lang" type="button" class="px-2.5 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-xs font-bold transition flex items-center gap-1">
+          <i data-lucide="languages" class="w-3.5 h-3.5"></i>
+          <span id="lang-label">EN / తె</span>
+        </button>
+
+        <button id="btn-notif-center" type="button" class="relative px-2 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-white text-xs font-bold transition flex items-center gap-1" title="Notifications &amp; Ringtone Settings">
+          <i data-lucide="bell-ring" class="w-4 h-4"></i>
+          <span class="hidden lg:inline">Alerts</span>
+          <span id="notif-dot" class="w-2 h-2 rounded-full bg-amber-300 absolute top-1 right-1"></span>
+        </button>
+
+        <button id="btn-sound" type="button" class="p-1.5 rounded-lg bg-white/15 hover:bg-white/25 transition" title="Toggle Sound" aria-label="Toggle Sound">
+          <i data-lucide="volume-2" class="w-4 h-4"></i>
+        </button>
+
+        <button id="btn-signout" type="button" class="hidden p-1.5 sm:px-2.5 sm:py-1.5 rounded-lg bg-rose-500/90 hover:bg-rose-500 text-white text-xs font-bold transition flex items-center gap-1" title="Sign Out">
+          <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+          <span class="hidden md:inline" data-i18n="signOut">Sign Out</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN CONTAINER -->
+  <div class="flex-1 min-h-0 max-w-[1680px] w-full mx-auto flex overflow-hidden p-0 md:p-3">
+
+    <!-- AUTH VIEW (Clean Production Sign Up / Sign In — Zero Demos) -->
+    <section id="view-auth" class="flex-1 flex items-center justify-center overflow-y-auto p-4">
+      <div class="w-full max-w-md bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden">
+        <div class="brand-grad p-6 text-white">
+          <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/20 text-[11px] font-bold mb-2">
+            <i data-lucide="shield-check" class="w-3.5 h-3.5"></i>
+            <span data-i18n="noPhoneBadge">Zero Phone Number • Zero OTP • Code-Only Calls</span>
+          </div>
+          <h1 class="text-2xl font-extrabold tracking-tight" data-i18n="authTitle">VibeSync Messenger</h1>
+          <p class="text-xs sm:text-sm text-white/90 mt-1" data-i18n="authSubtitle">Create an account to get your permanent VS-XXXX-XX code and make live voice calls, video calls, and chats without a phone number.</p>
+        </div>
+
+        <div class="p-6 space-y-4">
+          <div class="grid grid-cols-2 p-1 rounded-xl bg-slate-100">
+            <button id="tab-signup" type="button" class="py-2 rounded-lg text-sm font-bold bg-white shadow-sm text-teal-700 transition" data-i18n="signUp">Create Account</button>
+            <button id="tab-signin" type="button" class="py-2 rounded-lg text-sm font-bold text-slate-500 hover:text-slate-700 transition" data-i18n="signIn">Sign In</button>
+          </div>
+
+          <form id="auth-form" class="space-y-3.5">
+            <div id="field-name-wrap">
+              <label for="auth-name" class="block text-xs font-bold text-slate-600 mb-1" data-i18n="fullName">Display Name</label>
+              <input id="auth-name" type="text" placeholder="Your Name" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-none text-base md:text-sm" />
+            </div>
+            <div>
+              <label for="auth-userid" class="block text-xs font-bold text-slate-600 mb-1" data-i18n="userId">User ID (No Phone Needed)</label>
+              <input id="auth-userid" type="text" required placeholder="Choose a unique User ID" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-none text-base md:text-sm" />
+            </div>
+            <div>
+              <label for="auth-pass" class="block text-xs font-bold text-slate-600 mb-1" data-i18n="password">Password</label>
+              <input id="auth-pass" type="password" required placeholder="Enter password" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-none text-base md:text-sm" />
+            </div>
+            <label class="flex items-center gap-2 text-xs font-semibold text-slate-600 cursor-pointer select-none">
+              <input id="auth-remember" type="checkbox" checked class="w-4 h-4 rounded accent-teal-600" />
+              <span data-i18n="rememberMe">Remember Login (stay signed in)</span>
+            </label>
+            <p id="auth-error" class="hidden text-xs font-semibold text-rose-600 bg-rose-50 px-3 py-2 rounded-lg"></p>
+            <button type="submit" id="auth-submit-btn" class="w-full py-3 rounded-xl brand-grad text-white font-bold text-sm shadow-md hover:opacity-95 transition flex items-center justify-center gap-2">
+              <i data-lucide="arrow-right-circle" class="w-4 h-4"></i>
+              <span id="auth-submit-text" data-i18n="signUpBtn">Create Account &amp; Get Code</span>
+            </button>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- WHATSAPP-STYLE MESSENGER SHELL -->
+    <section id="view-messenger" class="hidden flex-1 min-w-0 bg-white md:rounded-3xl md:shadow-xl md:border border-slate-200 flex overflow-hidden">
+
+      <!-- LEFT SIDEBAR -->
+      <aside id="wa-sidebar" class="w-full md:w-[330px] lg:w-[360px] shrink-0 border-r border-slate-200 flex flex-col bg-white">
+        <div class="p-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div id="me-avatar" class="w-10 h-10 rounded-full brand-grad text-white font-extrabold text-sm flex items-center justify-center shrink-0 shadow-sm">VS</div>
+            <div class="min-w-0">
+              <div id="me-name" class="text-sm font-extrabold text-slate-900 truncate">User</div>
+              <div class="flex items-center gap-1">
+                <span class="text-[10px] font-bold text-slate-400">CODE:</span>
+                <span id="me-code" class="text-xs font-mono font-extrabold text-teal-700">VS-0000-XX</span>
+              </div>
+            </div>
+          </div>
+          <button id="btn-copy-my-code" type="button" class="px-2.5 py-1.5 rounded-xl bg-teal-50 hover:bg-teal-100 text-teal-700 text-xs font-bold flex items-center gap-1 shrink-0 transition">
+            <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+            <span data-i18n="copy">Copy</span>
+          </button>
+        </div>
+
+        <!-- Connect or Call by Unique Code -->
+        <div class="p-3 border-b border-slate-100 bg-gradient-to-r from-teal-50/70 to-indigo-50/70">
+          <form id="connect-form" class="space-y-2">
+            <div class="flex items-center gap-1.5">
+              <input id="connect-code-input" type="text" placeholder="Paste VS-XXXX-XX code..." class="flex-1 min-w-0 px-3 py-2 rounded-xl bg-white border border-slate-200 font-mono text-base md:text-xs uppercase focus:border-teal-500 outline-none" />
+              <button type="submit" class="px-3 py-2 rounded-xl brand-grad text-white text-xs font-bold shadow-sm hover:opacity-95 shrink-0">Chat</button>
+              <button id="btn-quick-code-call" type="button" class="p-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white shadow-sm shrink-0" title="Voice Call by Code">
+                <i data-lucide="phone" class="w-4 h-4"></i>
+              </button>
+              <button id="btn-quick-code-video" type="button" class="p-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm shrink-0" title="Video Call by Code">
+                <i data-lucide="video" class="w-4 h-4"></i>
+              </button>
+            </div>
+            <div class="flex items-center justify-between text-[11px]">
+              <span class="text-slate-500 font-semibold">Connect as:</span>
+              <div class="flex gap-1 bg-white p-0.5 rounded-lg border border-slate-200">
+                <button type="button" data-role-pick="Friend" class="role-pick-btn px-2 py-0.5 rounded-md font-bold bg-teal-600 text-white">Friend</button>
+                <button type="button" data-role-pick="Guest" class="role-pick-btn px-2 py-0.5 rounded-md font-bold text-slate-500">Guest</button>
+              </div>
+            </div>
+          </form>
+        </div>
+
+        <!-- Live Status Row -->
+        <div class="px-3 py-2.5 border-b border-slate-100">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Live Status</span>
+            <button id="btn-add-status" type="button" class="text-[11px] font-bold text-teal-600 hover:underline">+ Update Mood</button>
+          </div>
+          <div id="status-strip" class="flex items-center gap-2.5 overflow-x-auto pb-1"></div>
+        </div>
+
+        <!-- Search Chats -->
+        <div class="px-3 py-2 border-b border-slate-100">
+          <div class="relative">
+            <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+            <input id="chat-search-input" type="text" placeholder="Search chats or codes..." class="w-full pl-8 pr-3 py-1.5 rounded-xl bg-slate-100 focus:bg-white border border-transparent focus:border-teal-400 outline-none text-base md:text-xs transition" />
+          </div>
+        </div>
+
+        <!-- Chat List -->
+        <div id="chat-list" class="flex-1 overflow-y-auto divide-y divide-slate-100"></div>
+
+        <!-- Mobile Bottom Nav -->
+        <nav id="mobile-bottom-nav" class="md:hidden grid grid-cols-4 border-t border-slate-200 bg-white safe-pb shrink-0">
+          <button id="mnav-chats" type="button" class="py-2.5 flex flex-col items-center justify-center gap-0.5 text-teal-700 font-extrabold text-[11px]">
+            <i data-lucide="message-square" class="w-5 h-5"></i><span>Chats</span>
+          </button>
+          <button id="mnav-calls" type="button" class="py-2.5 flex flex-col items-center justify-center gap-0.5 text-slate-500 font-bold text-[11px]">
+            <i data-lucide="phone-call" class="w-5 h-5"></i><span>Code Call</span>
+          </button>
+          <button id="mnav-status" type="button" class="py-2.5 flex flex-col items-center justify-center gap-0.5 text-slate-500 font-bold text-[11px]">
+            <i data-lucide="circle-dot" class="w-5 h-5"></i><span>Status</span>
+          </button>
+          <button id="mnav-alerts" type="button" class="py-2.5 flex flex-col items-center justify-center gap-0.5 text-slate-500 font-bold text-[11px]">
+            <i data-lucide="bell-ring" class="w-5 h-5"></i><span>Alerts</span>
+          </button>
+        </nav>
+      </aside>
+
+      <!-- RIGHT MAIN PANE -->
+      <main id="wa-main" class="hidden md:flex flex-1 min-w-0 flex-col bg-slate-50">
+        <!-- Empty State (when no contact selected yet) -->
+        <div id="empty-chat-state" class="flex-1 flex flex-col items-center justify-center p-8 text-center wa-wallpaper">
+          <div class="w-16 h-16 rounded-3xl brand-grad text-white flex items-center justify-center shadow-lg mb-4">
+            <i data-lucide="messages-square" class="w-8 h-8"></i>
+          </div>
+          <h2 class="text-xl font-extrabold text-slate-800">Ready to Connect by Code</h2>
+          <p class="text-sm text-slate-500 max-w-sm mt-1.5">Share your permanent code (<strong id="empty-my-code" class="font-mono text-teal-700">VS-0000-XX</strong>) or paste someone else's code on the left to start live chats, voice/video calls, spreadsheets, and whiteboard sessions.</p>
+        </div>
+
+        <!-- Active Chat Workspace -->
+        <div id="active-chat-wrap" class="hidden flex-1 min-h-0 flex flex-col">
+          <div class="px-3 sm:px-4 py-2.5 bg-white border-b border-slate-200 flex items-center justify-between gap-2 shrink-0">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <button id="btn-mobile-back" type="button" class="md:hidden p-2 rounded-xl bg-slate-100 text-slate-700" aria-label="Back to Chats">
+                <i data-lucide="arrow-left" class="w-4 h-4"></i>
+              </button>
+              <div id="space-avatar" class="w-10 h-10 rounded-full brand-grad text-white font-extrabold text-sm flex items-center justify-center shrink-0 shadow-sm">VS</div>
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5">
+                  <h2 id="space-contact-name" class="font-extrabold text-slate-900 text-sm sm:text-base truncate">Contact</h2>
+                  <span id="space-role-badge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700">Friend</span>
+                </div>
+                <div class="text-[11px] text-slate-500 flex items-center gap-1.5 font-mono">
+                  <span id="space-online-dot" class="w-2 h-2 rounded-full bg-slate-300 inline-block"></span>
+                  <span id="space-online-text">Offline</span>
+                  <span>•</span>
+                  <span id="space-contact-code" class="text-teal-700 font-bold">VS-0000-XX</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button id="btn-pin-chat" type="button" class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 transition" title="Pin / Unpin">
+                <i data-lucide="pin" class="w-4 h-4"></i>
+              </button>
+              <button id="btn-voice-call" type="button" class="px-3 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold shadow-sm transition flex items-center gap-1.5">
+                <i data-lucide="phone" class="w-3.5 h-3.5"></i>
+                <span class="hidden sm:inline" data-i18n="voiceCall">Call</span>
+              </button>
+              <button id="btn-video-call" type="button" class="px-3 py-2 rounded-xl brand-grad hover:opacity-95 text-white text-xs font-bold shadow-sm transition flex items-center gap-1.5">
+                <i data-lucide="video" class="w-3.5 h-3.5"></i>
+                <span class="hidden sm:inline" data-i18n="videoCall">Video</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- SUPER-TOOLS TAB BAR -->
+          <div class="px-3 py-2 bg-slate-100/90 border-b border-slate-200 flex items-center gap-1.5 overflow-x-auto shrink-0">
+            <button type="button" data-space-tab="chat" class="space-tab-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-teal-600 text-white shadow-sm flex items-center gap-1.5 shrink-0 transition">
+              <i data-lucide="message-circle" class="w-3.5 h-3.5"></i><span data-i18n="tabChat">Chat</span>
+            </button>
+            <button type="button" data-space-tab="sheet" class="space-tab-btn px-3 py-1.5 rounded-xl text-xs font-bold text-slate-600 hover:bg-white flex items-center gap-1.5 shrink-0 transition">
+              <i data-lucide="table" class="w-3.5 h-3.5"></i><span data-i18n="tabSheet">Live Sheet</span>
+            </button>
+            <button type="button" data-space-tab="board" class="space-tab-btn px-3 py-1.5 rounded-xl text-xs font-bold text-slate-600 hover:bg-white flex items-center gap-1.5 shrink-0 transition">
+              <i data-lucide="palette" class="w-3.5 h-3.5"></i><span data-i18n="tabBoard">Whiteboard</span>
+            </button>
+            <button type="button" data-space-tab="tasks" class="space-tab-btn px-3 py-1.5 rounded-xl text-xs font-bold text-slate-600 hover:bg-white flex items-center gap-1.5 shrink-0 transition">
+              <i data-lucide="kanban" class="w-3.5 h-3.5"></i><span data-i18n="tabTasks">Task Board</span>
+            </button>
+            <button type="button" data-space-tab="notes" class="space-tab-btn px-3 py-1.5 rounded-xl text-xs font-bold text-slate-600 hover:bg-white flex items-center gap-1.5 shrink-0 transition">
+              <i data-lucide="sticky-note" class="w-3.5 h-3.5"></i><span data-i18n="tabNotes">Shared Notes</span>
+            </button>
+          </div>
+
+          <!-- CHAT TAB -->
+          <div id="panel-chat" class="space-panel flex-1 min-h-0 flex flex-col">
+            <div id="chat-messages" class="flex-1 min-h-0 p-4 space-y-2.5 overflow-y-auto wa-wallpaper"></div>
+            <div id="chat-typing" class="hidden px-4 py-1 text-xs text-teal-700 font-bold bg-white/90 animate-pulse">Typing...</div>
+
+            <div id="reply-banner" class="hidden px-4 py-2 bg-teal-50 border-t border-teal-200 flex items-center justify-between gap-2 text-xs">
+              <div class="truncate"><span class="font-bold text-teal-700">Replying to:</span> <span id="reply-preview-text" class="text-slate-600"></span></div>
+              <button id="btn-cancel-reply" type="button" class="text-slate-500 hover:text-slate-800 font-bold">✕</button>
+            </div>
+
+            <div class="px-3 pt-2 bg-white border-t border-slate-200 flex items-center gap-1.5 overflow-x-auto shrink-0">
+              <button id="btn-mode-destruct" type="button" class="px-2.5 py-1 rounded-full bg-slate-100 hover:bg-rose-50 text-slate-600 text-[11px] font-bold shrink-0 transition">💣 10s Self-Destruct</button>
+              <button id="btn-mode-blur" type="button" class="px-2.5 py-1 rounded-full bg-slate-100 hover:bg-purple-50 text-slate-600 text-[11px] font-bold shrink-0 transition">👁️ Secret Blur</button>
+            </div>
+
+            <form id="chat-form" class="p-2.5 sm:p-3 safe-pb bg-white flex items-center gap-2 shrink-0">
+              <input id="chat-input" type="text" placeholder="Type a message..." class="flex-1 px-4 py-2.5 rounded-2xl bg-slate-100 focus:bg-white border border-transparent focus:border-teal-500 outline-none text-base md:text-sm transition" />
+              <button type="submit" class="px-4 py-2.5 rounded-2xl brand-grad text-white font-bold text-sm shadow hover:opacity-95 transition flex items-center gap-1.5">
+                <i data-lucide="send" class="w-4 h-4"></i>
+                <span class="hidden sm:inline" data-i18n="send">Send</span>
+              </button>
+            </form>
+          </div>
+
+          <!-- LIVE SHEET TAB -->
+          <div id="panel-sheet" class="space-panel hidden flex-1 min-h-0 flex flex-col p-4 gap-3 overflow-y-auto bg-white">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="text-xs font-bold text-slate-600 bg-teal-50 px-2.5 py-1 rounded-lg">Formulas: <code>=SUM(B1:B3)</code>, <code>=AVG(B1:B3)</code>, <code>=MAX(B1:B3)</code></span>
+              <div class="flex items-center gap-1.5">
+                <button id="btn-sheet-addrow" type="button" class="px-2.5 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold flex items-center gap-1"><i data-lucide="plus" class="w-3.5 h-3.5"></i> Row</button>
+                <button id="btn-sheet-chart" type="button" class="px-2.5 py-1.5 rounded-lg bg-pink-50 hover:bg-pink-100 text-pink-700 text-xs font-bold flex items-center gap-1"><i data-lucide="bar-chart-3" class="w-3.5 h-3.5"></i> Chart</button>
+                <button id="btn-sheet-csv" type="button" class="px-2.5 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold flex items-center gap-1"><i data-lucide="download" class="w-3.5 h-3.5"></i> CSV</button>
+              </div>
+            </div>
+            <div class="overflow-x-auto rounded-2xl border border-slate-200">
+              <table class="w-full border-collapse text-xs">
+                <thead>
+                  <tr class="bg-slate-100 text-slate-600">
+                    <th class="w-10 p-2 border-b border-r border-slate-200 text-center font-bold">#</th>
+                    <th class="p-2 border-b border-r border-slate-200 font-bold text-left">A</th>
+                    <th class="p-2 border-b border-r border-slate-200 font-bold text-left">B</th>
+                    <th class="p-2 border-b border-r border-slate-200 font-bold text-left">C</th>
+                    <th class="p-2 border-b border-slate-200 font-bold text-left">D</th>
+                  </tr>
+                </thead>
+                <tbody id="sheet-tbody"></tbody>
+              </table>
+            </div>
+            <div id="sheet-chart-wrap" class="bg-slate-50 rounded-2xl border border-slate-200 p-3">
+              <div class="text-xs font-bold text-slate-600 mb-2">Live Sheet Chart</div>
+              <div class="relative h-52 w-full"><canvas id="sheet-chart-canvas"></canvas></div>
+            </div>
+          </div>
+
+          <!-- WHITEBOARD TAB -->
+          <div id="panel-board" class="space-panel hidden flex-1 min-h-0 flex flex-col p-4 gap-3 bg-white">
+            <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-50 p-2.5 rounded-2xl border border-slate-200">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <button type="button" data-brush-color="#0d9488" class="brush-swatch w-6 h-6 rounded-full bg-teal-600 ring-2 ring-slate-900"></button>
+                <button type="button" data-brush-color="#6366f1" class="brush-swatch w-6 h-6 rounded-full bg-indigo-500"></button>
+                <button type="button" data-brush-color="#ec4899" class="brush-swatch w-6 h-6 rounded-full bg-pink-500"></button>
+                <button type="button" data-brush-color="#f97316" class="brush-swatch w-6 h-6 rounded-full bg-orange-500"></button>
+                <button type="button" data-brush-color="#0f172a" class="brush-swatch w-6 h-6 rounded-full bg-slate-900"></button>
+                <button type="button" data-brush-color="#ffffff" class="brush-swatch w-6 h-6 rounded-full bg-white border border-slate-300 text-[10px] font-bold flex items-center justify-center" title="Eraser">E</button>
+                <label class="flex items-center gap-1.5 text-xs font-bold text-slate-600 ml-2">Size <input id="brush-size" type="range" min="2" max="18" value="4" class="w-20 accent-teal-600" /></label>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <button id="btn-board-clear" type="button" class="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-bold">Clear</button>
+                <button id="btn-board-save" type="button" class="px-2.5 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold">Save PNG</button>
+              </div>
+            </div>
+            <div id="board-container" class="flex-1 min-h-[300px] rounded-2xl border-2 border-dashed border-slate-300 bg-white overflow-hidden relative cursor-crosshair">
+              <canvas id="whiteboard-canvas" class="w-full h-full block touch-none"></canvas>
+            </div>
+          </div>
+
+          <!-- TASK BOARD TAB -->
+          <div id="panel-tasks" class="space-panel hidden flex-1 min-h-0 flex flex-col p-4 gap-3 overflow-y-auto bg-white">
+            <form id="task-form" class="flex flex-col sm:flex-row gap-2">
+              <input id="task-title-input" type="text" placeholder="Add a shared task..." class="flex-1 px-3.5 py-2 rounded-xl border border-slate-200 text-base md:text-sm outline-none focus:border-teal-500" />
+              <select id="task-priority-input" class="px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold bg-white">
+                <option value="High">High Priority</option>
+                <option value="Medium" selected>Medium Priority</option>
+                <option value="Low">Low Priority</option>
+              </select>
+              <button type="submit" class="px-4 py-2 rounded-xl brand-grad text-white text-xs font-bold shadow">Add Task</button>
+            </form>
+            <div class="bg-slate-100 rounded-full h-2.5 overflow-hidden">
+              <div id="task-progress-bar" class="h-full brand-grad transition-all duration-300" style="width: 0%"></div>
+            </div>
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-3 flex-1">
+              <div class="bg-indigo-50/70 rounded-2xl p-3 border border-indigo-100 flex flex-col gap-2">
+                <div class="text-xs font-extrabold text-indigo-700 uppercase flex justify-between"><span>To Do</span><span id="count-todo" class="bg-white px-2 rounded-full">0</span></div>
+                <div id="col-todo" class="space-y-2"></div>
+              </div>
+              <div class="bg-amber-50/70 rounded-2xl p-3 border border-amber-100 flex flex-col gap-2">
+                <div class="text-xs font-extrabold text-amber-700 uppercase flex justify-between"><span>In Progress</span><span id="count-doing" class="bg-white px-2 rounded-full">0</span></div>
+                <div id="col-doing" class="space-y-2"></div>
+              </div>
+              <div class="bg-emerald-50/70 rounded-2xl p-3 border border-emerald-100 flex flex-col gap-2">
+                <div class="text-xs font-extrabold text-emerald-700 uppercase flex justify-between"><span>Done</span><span id="count-done" class="bg-white px-2 rounded-full">0</span></div>
+                <div id="col-done" class="space-y-2"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- SHARED NOTES TAB -->
+          <div id="panel-notes" class="space-panel hidden flex-1 min-h-0 flex flex-col p-4 gap-3 bg-white">
+            <div class="flex items-center justify-between">
+              <div class="text-xs font-bold text-slate-600">Real-Time Shared Scratchpad</div>
+              <button id="btn-copy-notes" type="button" class="px-3 py-1.5 rounded-lg bg-teal-50 hover:bg-teal-100 text-teal-700 text-xs font-bold flex items-center gap-1"><i data-lucide="copy" class="w-3.5 h-3.5"></i> Copy Notes</button>
+            </div>
+            <textarea id="notes-textarea" rows="12" placeholder="Write shared notes..." class="flex-1 w-full p-4 rounded-2xl border border-slate-200 bg-amber-50/40 focus:bg-white focus:border-teal-500 outline-none text-base md:text-sm leading-relaxed resize-none"></textarea>
+          </div>
+        </div>
+      </main>
+    </section>
+  </div>
+
+  <!-- ACTIVE WEBRTC VOICE / VIDEO CALL MODAL -->
+  <div id="call-modal" class="hidden fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="w-full max-w-md rounded-3xl overflow-hidden shadow-2xl border border-white/15 bg-slate-900 text-white">
+      <div class="brand-grad p-6 text-center">
+        <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/20 text-xs font-bold mb-3">
+          <i data-lucide="shield" class="w-3.5 h-3.5"></i>
+          <span id="call-mode-text">Code Voice Call</span>
+        </div>
+        <div id="call-avatar" class="w-20 h-20 mx-auto rounded-full bg-white/20 border-4 border-white/40 flex items-center justify-center text-2xl font-black pulse-ring">VS</div>
+        <h3 id="call-contact-name" class="text-xl font-extrabold mt-3">Contact</h3>
+        <div id="call-contact-code" class="text-xs font-mono text-amber-200 font-bold mt-0.5">VS-0000-XX</div>
+        <p id="call-status" class="text-sm text-white/90 font-mono mt-1.5">Ringing...</p>
+
+        <!-- Real WebRTC Video Feeds -->
+        <div id="call-video-stage" class="hidden mt-4 h-52 rounded-2xl bg-slate-950 border border-white/20 relative overflow-hidden">
+          <video id="remote-video" autoplay playsinline class="w-full h-full object-cover"></video>
+          <video id="local-video" autoplay playsinline muted class="w-24 h-32 object-cover rounded-xl border-2 border-white/50 absolute bottom-2 right-2 bg-slate-900"></video>
+        </div>
+        <audio id="remote-audio" autoplay playsinline></audio>
+
+        <button id="btn-unlock-audio" type="button" class="hidden mt-3 px-4 py-1.5 rounded-full bg-amber-300 text-slate-950 text-xs font-extrabold shadow">🔊 Tap to Enable Call Sound</button>
+      </div>
+
+      <div class="p-5 flex items-center justify-center gap-2.5 flex-wrap">
+        <button id="btn-call-mute" type="button" class="w-12 h-12 rounded-2xl bg-slate-800 hover:bg-slate-700 flex items-center justify-center transition" title="Mute Mic"><i data-lucide="mic" class="w-5 h-5"></i></button>
+        <button id="btn-call-cam" type="button" class="w-12 h-12 rounded-2xl bg-slate-800 hover:bg-slate-700 flex items-center justify-center transition" title="Toggle Camera"><i data-lucide="video" class="w-5 h-5"></i></button>
+        <button id="btn-call-flip" type="button" class="w-12 h-12 rounded-2xl bg-slate-800 hover:bg-slate-700 flex items-center justify-center transition" title="Flip Front/Back Camera"><i data-lucide="refresh-cw" class="w-5 h-5"></i></button>
+        <button id="btn-call-speaker" type="button" class="w-12 h-12 rounded-2xl bg-emerald-600 hover:bg-emerald-500 flex items-center justify-center transition" title="Speaker"><i data-lucide="volume-2" class="w-5 h-5"></i></button>
+        <button id="btn-call-end" type="button" class="px-5 h-12 rounded-2xl bg-rose-600 hover:bg-rose-500 font-bold text-sm flex items-center gap-2 transition"><i data-lucide="phone-off" class="w-5 h-5"></i> End</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- INCOMING CALL RINGING MODAL -->
+  <div id="incoming-call-modal" class="hidden fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="w-full max-w-sm rounded-3xl overflow-hidden shadow-2xl border border-white/20 bg-slate-900 text-white text-center">
+      <div class="brand-grad p-7">
+        <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/20 text-xs font-extrabold mb-4">
+          <i data-lucide="phone-incoming" class="w-4 h-4 ring-shake"></i>
+          <span id="inc-call-type">Incoming Code Call...</span>
+        </div>
+        <div id="inc-avatar" class="w-24 h-24 mx-auto rounded-full bg-white/25 border-4 border-white/50 flex items-center justify-center text-3xl font-black pulse-ring">VS</div>
+        <h3 id="inc-name" class="text-2xl font-extrabold mt-4">Caller</h3>
+        <div id="inc-code" class="text-xs font-mono text-amber-200 font-bold mt-1">VS-0000-XX</div>
+        <p class="text-xs text-white/85 mt-2 animate-pulse">Ringing...</p>
+      </div>
+      <div class="p-6 grid grid-cols-2 gap-4 bg-slate-900">
+        <button id="btn-inc-decline" type="button" class="py-3.5 rounded-2xl bg-rose-600 hover:bg-rose-500 text-white font-extrabold text-sm flex items-center justify-center gap-2 shadow-lg"><i data-lucide="phone-off" class="w-5 h-5"></i> Decline</button>
+        <button id="btn-inc-accept" type="button" class="py-3.5 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-sm flex items-center justify-center gap-2 shadow-lg"><i data-lucide="phone" class="w-5 h-5"></i> Accept</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- NOTIFICATIONS & RINGTONE SETTINGS MODAL -->
+  <div id="notif-modal" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-white rounded-3xl shadow-2xl p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <div class="w-9 h-9 rounded-xl brand-grad text-white flex items-center justify-center"><i data-lucide="bell-ring" class="w-5 h-5"></i></div>
+          <div>
+            <h3 class="text-base font-extrabold text-slate-900">Notifications &amp; Ringtone</h3>
+            <p class="text-[11px] text-slate-500">Phone + PC call alerts &amp; loudness</p>
+          </div>
+        </div>
+        <button id="btn-close-notif" type="button" class="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold">✕</button>
+      </div>
+
+      <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-3">
+        <div>
+          <div class="text-xs font-extrabold text-slate-800">System Browser Notifications</div>
+          <div id="notif-perm-status" class="text-[11px] text-slate-500 mt-0.5">Tap Enable for background call popups</div>
+        </div>
+        <button id="btn-enable-notif" type="button" class="px-3 py-2 rounded-xl brand-grad text-white text-xs font-bold shadow-sm shrink-0">Enable</button>
+      </div>
+
+      <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
+        <label class="flex items-center justify-between cursor-pointer">
+          <span class="text-xs font-bold text-slate-700">Loud Ringtone + Phone Vibration</span>
+          <input id="chk-ring-vibrate" type="checkbox" checked class="w-4 h-4 accent-teal-600" />
+        </label>
+        <div class="flex items-center gap-2.5">
+          <span class="text-[11px] font-bold text-slate-500 shrink-0">Volume</span>
+          <input id="ring-volume" type="range" min="30" max="100" value="100" class="flex-1 accent-teal-600" />
+          <span id="ring-volume-val" class="text-[11px] font-mono font-bold text-teal-700 w-9 text-right">100%</span>
+        </div>
+        <div class="grid grid-cols-2 gap-2 pt-0.5">
+          <button id="btn-preview-incoming" type="button" class="py-1.5 px-2 rounded-lg bg-white border border-slate-200 hover:border-teal-400 text-[11px] font-bold text-slate-700">🔊 Incoming Tune</button>
+          <button id="btn-preview-outgoing" type="button" class="py-1.5 px-2 rounded-lg bg-white border border-slate-200 hover:border-teal-400 text-[11px] font-bold text-slate-700">📞 Outgoing Tune</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- STATUS MODAL -->
+  <div id="status-modal" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-sm bg-white rounded-3xl shadow-2xl p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-extrabold text-slate-900">Update Your Status</h3>
+        <button id="btn-close-status" type="button" class="text-slate-400 hover:text-slate-700 font-bold">✕</button>
+      </div>
+      <form id="status-form" class="space-y-3">
+        <input id="status-text-input" type="text" maxlength="60" placeholder="What's on your mind?" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-base md:text-sm outline-none focus:border-teal-500" />
+        <button type="submit" class="w-full py-2.5 rounded-xl brand-grad text-white font-bold text-sm">Save Status</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- DIRECT CALL BY CODE DIALER MODAL -->
+  <div id="dialer-modal" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-sm bg-white rounded-3xl shadow-2xl p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-extrabold text-slate-900">Call Any Code (No Phone #)</h3>
+        <button id="btn-close-dialer" type="button" class="text-slate-400 hover:text-slate-700 font-bold">✕</button>
+      </div>
+      <input id="dialer-code-input" type="text" placeholder="Enter VS-XXXX-XX" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 font-mono text-base md:text-sm uppercase outline-none focus:border-teal-500" />
+      <div class="grid grid-cols-2 gap-2">
+        <button id="btn-dialer-voice" type="button" class="py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-sm flex items-center justify-center gap-1.5"><i data-lucide="phone" class="w-4 h-4"></i> Voice Call</button>
+        <button id="btn-dialer-video" type="button" class="py-2.5 rounded-xl brand-grad text-white font-bold text-sm flex items-center justify-center gap-1.5"><i data-lucide="video" class="w-4 h-4"></i> Video Call</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div id="toast" class="pointer-events-none fixed bottom-5 left-1/2 -translate-x-1/2 z-50 opacity-0 translate-y-3 transition-all duration-300 px-4 py-2.5 rounded-2xl bg-slate-900 text-white text-xs font-bold shadow-xl"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const HAS_BACKEND = typeof window.io === 'function';
+      const STORAGE_KEY = 'vibesync_prod_session_v1';
+      const LOCAL_DB_KEY = 'vibesync_local_fallback_v1';
+      const ORIGINAL_TITLE = document.title;
+
+      const I18N = {
+        en: {
+          tagline: 'Code-Only Calls & Chat + Live Sheet, Whiteboard, Tasks & Secret Messages',
+          dialCode: 'Call by Code',
+          signOut: 'Sign Out',
+          noPhoneBadge: 'Zero Phone Number • Zero OTP • Code-Only Calls',
+          authTitle: 'VibeSync Messenger',
+          authSubtitle: 'Create an account to get your permanent VS-XXXX-XX code and make live voice calls, video calls, and chats without a phone number.',
+          signIn: 'Sign In',
+          signUp: 'Create Account',
+          fullName: 'Display Name',
+          userId: 'User ID (No Phone Needed)',
+          password: 'Password',
+          rememberMe: 'Remember Login (stay signed in)',
+          signInBtn: 'Sign In',
+          signUpBtn: 'Create Account & Get Code',
+          copy: 'Copy',
+          voiceCall: 'Call',
+          videoCall: 'Video',
+          tabChat: 'Chat',
+          tabSheet: 'Live Sheet',
+          tabBoard: 'Whiteboard',
+          tabTasks: 'Task Board',
+          tabNotes: 'Shared Notes',
+          send: 'Send'
+        },
+        te: {
+          tagline: 'ఫోన్ నంబర్ లేకుండా కోడ్ కాల్స్ & చాట్ + లైవ్ షీట్, వైట్‌బోర్డ్ & సీక్రెట్ మెసేజ్‌లు',
+          dialCode: 'కోడ్ కాల్',
+          signOut: 'సైన్ అవుట్',
+          noPhoneBadge: 'ఫోన్ నంబర్ లేదు • OTP లేదు • కోడ్ కాల్స్ మాత్రమే',
+          authTitle: 'VibeSync మెసెంజర్',
+          authSubtitle: 'అకౌంట్ క్రియేట్ చేసి మీ శాశ్వత VS-XXXX-XX కోడ్ పొందండి—ఫోన్ నంబర్ లేకుండానే లైవ్ వాయిస్ & వీడియో కాల్స్ చేయండి.',
+          signIn: 'సైన్ ఇన్',
+          signUp: 'కొత్త అకౌంట్',
+          fullName: 'మీ పేరు',
+          userId: 'యూజర్ ఐడి (ఫోన్ నంబర్ అవసరం లేదు)',
+          password: 'పాస్‌వర్డ్',
+          rememberMe: 'లాగిన్ గుర్తుంచుకో',
+          signInBtn: 'సైన్ ఇన్',
+          signUpBtn: 'అకౌంట్ క్రియేట్ & కోడ్ పొందు',
+          copy: 'కాపీ',
+          voiceCall: 'కాల్',
+          videoCall: 'వీడియో',
+          tabChat: 'చాట్',
+          tabSheet: 'లైవ్ షీట్',
+          tabBoard: 'వైట్‌బోర్డ్',
+          tabTasks: 'టాస్క్ బోర్డ్',
+          tabNotes: 'నోట్స్',
+          send: 'పంపు'
+        }
+      };
+
+      let socket = null;
+      let authMode = 'signup';
+      let selectedRole = 'Friend';
+      let activeSpaceTab = 'chat';
+      let destructMode = false;
+      let blurMode = false;
+      let replyToText = null;
+      let searchQuery = '';
+      let sheetChart = null;
+      let sheetChartVisible = true;
+      let audioCtx = null;
+
+      let state = {
+        lang: 'en',
+        theme: 'emerald',
+        soundOn: true,
+        rememberLogin: true,
+        currentUser: null,
+        connections: [],
+        activeCode: null,
+        workspaces: {}
+      };
+
+      // WebRTC State
+      let pc = null;
+      let localStream = null;
+      let activeCallPeer = null;
+      let activeCallIsVideo = false;
+      let facingMode = 'user';
+      let pendingIce = [];
+      let callTimer = null;
+      let callSeconds = 0;
+      let callMuted = false;
+      let callCamOn = true;
+      let callSpeakerOn = true;
+      let incomingRingTimer = null;
+      let outgoingRingTimer = null;
+      let titleFlashTimer = null;
+      let incomingOfferPayload = null;
+
+      const RTC_CONFIG = {
+        iceServers: [
+          { urls: 'stun:stun.l.google.com:19302' },
+          { urls: 'stun:stun1.l.google.com:19302' }
+        ]
+      };
+
+      function loadSavedPrefs() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const p = JSON.parse(raw);
+            state.lang = p.lang || 'en';
+            state.theme = p.theme || 'emerald';
+            state.soundOn = p.soundOn !== false;
+            state.rememberLogin = p.rememberLogin !== false;
+            if (p.rememberLogin && p.currentUser) state.currentUser = p.currentUser;
+          }
+        } catch (e) {}
+      }
+
+      function savePrefs() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({
+            lang: state.lang,
+            theme: state.theme,
+            soundOn: state.soundOn,
+            rememberLogin: state.rememberLogin,
+            currentUser: state.rememberLogin ? state.currentUser : null
+          }));
+        } catch (e) {}
+      }
+
+      function loadLocalFallbackDb() {
+        try {
+          const raw = localStorage.getItem(LOCAL_DB_KEY);
+          if (raw) return JSON.parse(raw);
+        } catch (e) {}
+        return { users: {}, codeToUserId: {}, workspaces: {} };
+      }
+
+      function saveLocalFallbackDb(db) {
+        try { localStorage.setItem(LOCAL_DB_KEY, JSON.stringify(db)); } catch (e) {}
+      }
+
+      function generateLocalPermanentCode(userId, name) {
+        const cleanId = userId.trim().toLowerCase();
+        let h = 2166136261;
+        for (let i = 0; i < cleanId.length; i++) {
+          h ^= cleanId.charCodeAt(i);
+          h = Math.imul(h, 16777619);
+        }
+        const digits = 1000 + (Math.abs(h) % 9000);
+        const letters = (name || cleanId).replace(/[^a-zA-Z]/g, '').slice(0, 2).toUpperCase().padEnd(2, 'X');
+        return `VS-${digits}-${letters}`;
+      }
+
+      // ==========================================================
+      // AUDIO ENGINE (Loud Incoming Melody + Loud Outgoing Ringback)
+      // ==========================================================
+      function getAudioCtx() {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        return audioCtx;
+      }
+
+      function getRingVolume() {
+        const slider = document.getElementById('ring-volume');
+        return Math.max(0.25, Math.min(1, (slider ? Number(slider.value) : 100) / 100));
+      }
+
+      function playTone(freq, duration, type, vol) {
+        if (!state.soundOn) return;
+        try {
+          const ctx = getAudioCtx();
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          const now = ctx.currentTime;
+          osc.type = type || 'sine';
+          osc.frequency.setValueAtTime(freq, now);
+          const peak = typeof vol === 'number' ? vol : 0.16;
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.linearRampToValueAtTime(peak, now + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.0008, now + duration);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + duration + 0.02);
+        } catch (e) {}
+      }
+
+      function playLoudIncomingTune() {
+        if (!state.soundOn) return;
+        try {
+          const ctx = getAudioCtx();
+          const vol = getRingVolume() * 0.58;
+          const now = ctx.currentTime;
+          const notes = [
+            { f: 659.25, t: 0.00, d: 0.16 },
+            { f: 830.61, t: 0.15, d: 0.16 },
+            { f: 987.77, t: 0.30, d: 0.18 },
+            { f: 1318.5, t: 0.46, d: 0.28 },
+            { f: 987.77, t: 0.78, d: 0.16 },
+            { f: 1318.5, t: 0.94, d: 0.36 }
+          ];
+          notes.forEach(n => {
+            const o1 = ctx.createOscillator();
+            const o2 = ctx.createOscillator();
+            const g = ctx.createGain();
+            o1.type = 'triangle'; o2.type = 'sine';
+            o1.frequency.setValueAtTime(n.f, now + n.t);
+            o2.frequency.setValueAtTime(n.f * 2, now + n.t);
+            g.gain.setValueAtTime(0.001, now + n.t);
+            g.gain.linearRampToValueAtTime(vol, now + n.t + 0.015);
+            g.gain.exponentialRampToValueAtTime(0.001, now + n.t + n.d);
+            o1.connect(g); o2.connect(g); g.connect(ctx.destination);
+            o1.start(now + n.t); o2.start(now + n.t);
+            o1.stop(now + n.t + n.d + 0.02); o2.stop(now + n.t + n.d + 0.02);
+          });
+        } catch (e) {}
+      }
+
+      function playLoudOutgoingRingback() {
+        if (!state.soundOn) return;
+        try {
+          const ctx = getAudioCtx();
+          const vol = getRingVolume() * 0.44;
+          const now = ctx.currentTime;
+          [0.0, 0.55].forEach(off => {
+            const o1 = ctx.createOscillator();
+            const o2 = ctx.createOscillator();
+            const g = ctx.createGain();
+            o1.type = 'sine'; o2.type = 'sine';
+            o1.frequency.setValueAtTime(440, now + off);
+            o2.frequency.setValueAtTime(480, now + off);
+            g.gain.setValueAtTime(0.001, now + off);
+            g.gain.linearRampToValueAtTime(vol, now + off + 0.02);
+            g.gain.setValueAtTime(vol, now + off + 0.36);
+            g.gain.exponentialRampToValueAtTime(0.001, now + off + 0.42);
+            o1.connect(g); o2.connect(g); g.connect(ctx.destination);
+            o1.start(now + off); o2.start(now + off);
+            o1.stop(now + off + 0.44); o2.stop(now + off + 0.44);
+          });
+        } catch (e) {}
+      }
+
+      function stopAllRinging() {
+        clearInterval(incomingRingTimer); incomingRingTimer = null;
+        clearInterval(outgoingRingTimer); outgoingRingTimer = null;
+        clearInterval(titleFlashTimer); titleFlashTimer = null;
+        document.title = ORIGINAL_TITLE;
+        try { if (navigator.vibrate) navigator.vibrate(0); } catch (e) {}
+      }
+
+      function escapeHtml(s) {
+        return String(s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+      }
+
+      function showToast(msg) {
+        const el = document.getElementById('toast');
+        el.textContent = msg;
+        el.classList.remove('opacity-0', 'translate-y-3');
+        clearTimeout(showToast._t);
+        showToast._t = setTimeout(() => el.classList.add('opacity-0', 'translate-y-3'), 2500);
+      }
+
+      function copyText(text) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).catch(() => fallbackCopy(text));
+        } else {
+          fallbackCopy(text);
+        }
+      }
+
+      function fallbackCopy(text) {
+        const ta = document.createElement('textarea');
+        ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+        document.body.appendChild(ta); ta.select();
+        try { document.execCommand('copy'); } catch (e) {}
+        document.body.removeChild(ta);
+      }
+
+      function sendSystemNotification(title, body) {
+        try {
+          if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+            new Notification(title, { body });
+          }
+        } catch (e) {}
+      }
+
+      function updateNotifStatusUI() {
+        const el = document.getElementById('notif-perm-status');
+        const dot = document.getElementById('notif-dot');
+        if (!el) return;
+        if (typeof Notification === 'undefined') {
+          el.textContent = 'Browser Notification API unavailable here';
+          return;
+        }
+        if (Notification.permission === 'granted') {
+          el.textContent = 'Enabled ✅ (Popups active)';
+          if (dot) dot.className = 'w-2 h-2 rounded-full bg-emerald-300 absolute top-1 right-1';
+        } else if (Notification.permission === 'denied') {
+          el.textContent = 'Blocked in browser settings';
+          if (dot) dot.className = 'w-2 h-2 rounded-full bg-rose-400 absolute top-1 right-1';
+        } else {
+          el.textContent = 'Tap Enable for incoming call alerts';
+        }
+      }
+
+      // ==========================================================
+      // API LAYER (Live Express Server OR Local Fallback)
+      // ==========================================================
+      async function apiPost(endpoint, body) {
+        if (HAS_BACKEND) {
+          const res = await fetch(endpoint, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body)
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || 'Request failed');
+          return data;
+        }
+        // Local browser fallback when opened standalone without Node server
+        const db = loadLocalFallbackDb();
+        if (endpoint === '/api/signup') {
+          const uid = body.userId.trim().toLowerCase();
+          if (db.users[uid]) throw new Error('User ID already exists. Sign In instead.');
+          const name = body.name.trim() || uid;
+          const code = generateLocalPermanentCode(uid, name);
+          const u = { userId: uid, pass: body.password, name, code, initials: name.slice(0, 2).toUpperCase(), color: 'from-teal-500 to-indigo-500', status: 'Available via Code', connections: [] };
+          db.users[uid] = u; db.codeToUserId[code] = uid; saveLocalFallbackDb(db);
+          return { user: u };
+        }
+        if (endpoint === '/api/signin') {
+          const uid = body.userId.trim().toLowerCase();
+          const u = db.users[uid];
+          if (!u || u.pass !== body.password) throw new Error('Invalid User ID or Password.');
+          return { user: u };
+        }
+        if (endpoint === '/api/connect') {
+          const code = body.code.trim().toUpperCase();
+          const me = db.users[body.userId];
+          if (!me) throw new Error('Sign in required.');
+          if (code === me.code) throw new Error('Cannot connect to your own code.');
+          let c = me.connections.find(x => x.code === code);
+          if (!c) {
+            c = { code, name: `User ${code.slice(-4)}`, initials: code.slice(-2), role: body.role || 'Friend', color: 'from-indigo-500 to-purple-500', status: 'Connected via Code', pinned: false, online: false };
+            me.connections.unshift(c);
+          }
+          const pairKey = [me.code, code].sort().join('__');
+          if (!db.workspaces[pairKey]) db.workspaces[pairKey] = { messages: [], sheet: [['', '', '', ''], ['', '', '', ''], ['Total', '=SUM(B1:B2)', '=SUM(C1:C2)', '']], tasks: [], notes: '' };
+          saveLocalFallbackDb(db);
+          return { user: me, contact: c, workspace: db.workspaces[pairKey] };
+        }
+        if (endpoint === '/api/status') {
+          const me = db.users[body.userId];
+          if (me) { me.status = body.status; saveLocalFallbackDb(db); }
+          return { ok: true, status: body.status };
+        }
+        if (endpoint === '/api/pin') {
+          const me = db.users[body.userId];
+          const c = me?.connections.find(x => x.code === body.code);
+          if (c) { c.pinned = !c.pinned; saveLocalFallbackDb(db); }
+          return { ok: true, pinned: c?.pinned };
+        }
+        return {};
+      }
+
+      async function fetchWorkspace(codeA, codeB) {
+        if (HAS_BACKEND) {
+          const res = await fetch(`/api/workspace/${encodeURIComponent(codeA)}/${encodeURIComponent(codeB)}`);
+          const data = await res.json();
+          return data.workspace;
+        }
+        const db = loadLocalFallbackDb();
+        const key = [codeA, codeB].sort().join('__');
+        if (!db.workspaces[key]) db.workspaces[key] = { messages: [], sheet: [['', '', '', ''], ['', '', '', ''], ['Total', '=SUM(B1:B2)', '=SUM(C1:C2)', '']], tasks: [], notes: '' };
+        return db.workspaces[key];
+      }
+
+      // ==========================================================
+      // SOCKET.IO REAL-TIME CONNECTION
+      // ==========================================================
+      function connectSocket() {
+        if (!HAS_BACKEND || !state.currentUser) return;
+        if (socket) socket.disconnect();
+        socket = window.io();
+        socket.on('connect', () => {
+          socket.emit('register', { code: state.currentUser.code });
+        });
+
+        socket.on('presence:update', ({ code, online }) => {
+          const c = state.connections.find(x => x.code === code);
+          if (c) { c.online = online; renderSidebar(); updateActiveHeaderPresence(); }
+        });
+
+        socket.on('presence:status', ({ code, status }) => {
+          const c = state.connections.find(x => x.code === code);
+          if (c) { c.status = status; renderSidebar(); }
+        });
+
+        socket.on('connections:refresh', async () => {
+          if (!state.currentUser) return;
+          try {
+            const r = await fetch(`/api/profile/${encodeURIComponent(state.currentUser.userId)}`);
+            if (r.ok) {
+              const d = await r.json();
+              state.connections = d.user.connections || [];
+              renderSidebar();
+            }
+          } catch (e) {}
+        });
+
+        socket.on('chat:message', ({ peerCode, message }) => {
+          if (!state.workspaces[peerCode]) state.workspaces[peerCode] = { messages: [], sheet: [], tasks: [], notes: '' };
+          const list = state.workspaces[peerCode].messages;
+          if (!list.some(m => m.id === message.id)) list.push(message);
+
+          const isIncoming = message.fromCode !== state.currentUser.code;
+          if (isIncoming) {
+            playTone(784, 0.1, 'triangle', 0.28);
+            try { if (navigator.vibrate) navigator.vibrate(160); } catch (e) {}
+            const c = state.connections.find(x => x.code === peerCode);
+            if (state.activeCode !== peerCode && c) c.unread = (c.unread || 0) + 1;
+            sendSystemNotification(`VibeSync • ${c ? c.name : peerCode}`, message.blur ? 'Secret message' : message.text);
+          }
+          renderSidebar();
+          if (state.activeCode === peerCode) renderChat();
+        });
+
+        socket.on('chat:delete', ({ peerCode, messageId }) => {
+          const ws = state.workspaces[peerCode];
+          if (!ws) return;
+          ws.messages = ws.messages.filter(m => m.id !== messageId);
+          renderSidebar();
+          if (state.activeCode === peerCode) renderChat();
+        });
+
+        socket.on('chat:reacted', ({ peerCode, messageId, reactions }) => {
+          const ws = state.workspaces[peerCode];
+          const msg = ws?.messages.find(m => m.id === messageId);
+          if (msg) { msg.reactions = reactions; if (state.activeCode === peerCode) renderChat(); }
+        });
+
+        socket.on('chat:typing', ({ peerCode, isTyping }) => {
+          if (state.activeCode === peerCode) {
+            document.getElementById('chat-typing').classList.toggle('hidden', !isTyping);
+          }
+        });
+
+        socket.on('sheet:sync', ({ peerCode, sheet }) => {
+          if (state.workspaces[peerCode]) {
+            state.workspaces[peerCode].sheet = sheet;
+            if (state.activeCode === peerCode) renderSheet();
+          }
+        });
+
+        socket.on('board:stroke', ({ peerCode, stroke }) => {
+          if (state.activeCode === peerCode) drawStrokeOnCanvas(stroke);
+        });
+
+        socket.on('board:clear', ({ peerCode }) => {
+          if (state.activeCode === peerCode) clearCanvasLocal();
+        });
+
+        socket.on('tasks:sync', ({ peerCode, tasks }) => {
+          if (state.workspaces[peerCode]) {
+            state.workspaces[peerCode].tasks = tasks;
+            if (state.activeCode === peerCode) renderTasks();
+          }
+        });
+
+        socket.on('notes:sync', ({ peerCode, notes }) => {
+          if (state.workspaces[peerCode]) {
+            state.workspaces[peerCode].notes = notes;
+            if (state.activeCode === peerCode) renderNotes();
+          }
+        });
+
+        // --- REAL WEBRTC CALL SIGNALING ---
+        socket.on('call:incoming', ({ fromCode, fromName, fromInitials, isVideo }) => {
+          incomingOfferPayload = { fromCode, fromName, fromInitials, isVideo };
+          document.getElementById('inc-call-type').textContent = isVideo ? 'Incoming Code Video Call...' : 'Incoming Code Voice Call...';
+          document.getElementById('inc-avatar').textContent = fromInitials || fromCode.slice(-2);
+          document.getElementById('inc-name').textContent = fromName || fromCode;
+          document.getElementById('inc-code').textContent = `Code: ${fromCode}`;
+          document.getElementById('incoming-call-modal').classList.remove('hidden');
+
+          sendSystemNotification(`📞 Incoming ${isVideo ? 'Video' : 'Voice'} Call`, `${fromName || fromCode} (${fromCode}) is calling!`);
+          stopAllRinging();
+          const pulse = () => {
+            if (document.getElementById('chk-ring-vibrate')?.checked !== false) {
+              playLoudIncomingTune();
+              try { if (navigator.vibrate) navigator.vibrate([320, 180, 320, 180, 420]); } catch (e) {}
+            }
+          };
+          pulse();
+          incomingRingTimer = setInterval(pulse, 2000);
+          let flip = false;
+          titleFlashTimer = setInterval(() => {
+            flip = !flip;
+            document.title = flip ? `📞 ${fromName || fromCode} calling...` : ORIGINAL_TITLE;
+          }, 900);
+        });
+
+        socket.on('call:offline', ({ toCode }) => {
+          endActiveCall(false);
+          showToast(`${toCode} is currently offline.`);
+        });
+
+        socket.on('call:declined', () => {
+          endActiveCall(false);
+          showToast('Call declined.');
+        });
+
+        socket.on('call:ended', () => {
+          endActiveCall(false);
+          showToast('Call ended.');
+        });
+
+        socket.on('call:accepted', async ({ fromCode }) => {
+          stopAllRinging();
+          if (activeCallPeer !== fromCode) return;
+          document.getElementById('call-status').textContent = 'Connecting audio/video...';
+          try {
+            await setupPeerConnection(fromCode);
+            const offer = await pc.createOffer();
+            await pc.setLocalDescription(offer);
+            socket.emit('webrtc:offer', { fromCode: state.currentUser.code, toCode: fromCode, offer });
+          } catch (e) {
+            showToast('Could not start WebRTC connection.');
+          }
+        });
+
+        socket.on('webrtc:offer', async ({ fromCode, offer }) => {
+          try {
+            if (!pc) await setupPeerConnection(fromCode);
+            await pc.setRemoteDescription(new RTCSessionDescription(offer));
+            for (const c of pendingIce) await pc.addIceCandidate(new RTCIceCandidate(c));
+            pendingIce = [];
+            const answer = await pc.createAnswer();
+            await pc.setLocalDescription(answer);
+            socket.emit('webrtc:answer', { fromCode: state.currentUser.code, toCode: fromCode, answer });
+            startConnectedCallClock();
+          } catch (e) {}
+        });
+
+        socket.on('webrtc:answer', async ({ answer }) => {
+          try {
+            if (!pc) return;
+            await pc.setRemoteDescription(new RTCSessionDescription(answer));
+            for (const c of pendingIce) await pc.addIceCandidate(new RTCIceCandidate(c));
+            pendingIce = [];
+            startConnectedCallClock();
+          } catch (e) {}
+        });
+
+        socket.on('webrtc:ice', async ({ candidate }) => {
+          if (!candidate) return;
+          try {
+            if (pc && pc.remoteDescription) await pc.addIceCandidate(new RTCIceCandidate(candidate));
+            else pendingIce.push(candidate);
+          } catch (e) {}
+        });
+      }
+
+      // ==========================================================
+      // WEBRTC MEDIA & CALL CONTROLS
+      // ==========================================================
+      async function acquireMedia(isVideo) {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          throw new Error('Microphone/Camera requires HTTPS (deploy on Render or localhost).');
+        }
+        const constraints = {
+          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+          video: isVideo ? { facingMode } : false
+        };
+        localStream = await navigator.mediaDevices.getUserMedia(constraints);
+        const lv = document.getElementById('local-video');
+        if (lv && isVideo) lv.srcObject = localStream;
+      }
+
+      async function setupPeerConnection(peerCode) {
+        if (pc) pc.close();
+        pc = new RTCPeerConnection(RTC_CONFIG);
+        if (localStream) {
+          localStream.getTracks().forEach(track => pc.addTrack(track, localStream));
+        }
+        pc.onicecandidate = e => {
+          if (e.candidate && socket) {
+            socket.emit('webrtc:ice', { fromCode: state.currentUser.code, toCode: peerCode, candidate: e.candidate });
+          }
+        };
+        pc.ontrack = e => {
+          const stream = e.streams[0];
+          const rv = document.getElementById('remote-video');
+          const ra = document.getElementById('remote-audio');
+          if (activeCallIsVideo && rv) rv.srcObject = stream;
+          if (ra) {
+            ra.srcObject = stream;
+            ra.muted = false;
+            ra.play().catch(() => {
+              document.getElementById('btn-unlock-audio').classList.remove('hidden');
+            });
+          }
+        };
+      }
+
+      function startConnectedCallClock() {
+        stopAllRinging();
+        callSeconds = 0;
+        playTone(880, 0.14, 'triangle', 0.32);
+        clearInterval(callTimer);
+        callTimer = setInterval(() => {
+          callSeconds++;
+          const m = String(Math.floor(callSeconds / 60)).padStart(2, '0');
+          const s = String(callSeconds % 60).padStart(2, '0');
+          document.getElementById('call-status').textContent = `${m}:${s} • Connected (${callMuted ? 'Muted' : 'HD Audio'})`;
+        }, 1000);
+      }
+
+      async function initiateCall(targetCode, isVideo) {
+        const code = targetCode.trim().toUpperCase();
+        if (!code || code.length < 4) { showToast('Enter a valid VS-XXXX-XX code.'); return; }
+        if (!HAS_BACKEND) {
+          showToast('Deploy the full-stack server (npm start) for live device-to-device WebRTC calls!');
+          return;
+        }
+        activeCallPeer = code;
+        activeCallIsVideo = isVideo;
+        callMuted = false; callCamOn = isVideo; callSpeakerOn = true;
+
+        const c = state.connections.find(x => x.code === code);
+        document.getElementById('call-mode-text').textContent = isVideo ? 'Code Video Call' : 'Code Voice Call';
+        document.getElementById('call-avatar').textContent = c ? c.initials : code.slice(-2);
+        document.getElementById('call-contact-name').textContent = c ? c.name : code;
+        document.getElementById('call-contact-code').textContent = `Code: ${code}`;
+        document.getElementById('call-status').textContent = 'Ringing...';
+        document.getElementById('call-video-stage').classList.toggle('hidden', !isVideo);
+        document.getElementById('btn-unlock-audio').classList.add('hidden');
+        document.getElementById('call-modal').classList.remove('hidden');
+
+        try {
+          await acquireMedia(isVideo);
+        } catch (err) {
+          showToast(err.message);
+          endActiveCall(false);
+          return;
+        }
+
+        // Play loud outgoing ringback tone
+        stopAllRinging();
+        playLoudOutgoingRingback();
+        outgoingRingTimer = setInterval(playLoudOutgoingRingback, 2100);
+
+        socket.emit('call:initiate', {
+          fromCode: state.currentUser.code,
+          fromName: state.currentUser.name,
+          fromInitials: state.currentUser.initials,
+          toCode: code,
+          isVideo
+        });
+      }
+
+      function endActiveCall(notifyPeer) {
+        stopAllRinging();
+        clearInterval(callTimer); callTimer = null;
+        if (notifyPeer && socket && activeCallPeer && state.currentUser) {
+          socket.emit('call:end', { fromCode: state.currentUser.code, toCode: activeCallPeer });
+        }
+        if (pc) { pc.close(); pc = null; }
+        if (localStream) { localStream.getTracks().forEach(t => t.stop()); localStream = null; }
+        pendingIce = [];
+        activeCallPeer = null;
+        document.getElementById('call-modal').classList.add('hidden');
+      }
+
+      // ==========================================================
+      // UI RENDERERS
+      // ==========================================================
+      function applyLanguage() {
+        const dict = I18N[state.lang] || I18N.en;
+        document.querySelectorAll('[data-i18n]').forEach(el => {
+          const k = el.getAttribute('data-i18n');
+          if (dict[k]) el.textContent = dict[k];
+        });
+        document.getElementById('lang-label').textContent = state.lang === 'te' ? 'తెలుగు / EN' : 'EN / తె';
+        document.getElementById('auth-submit-text').textContent = authMode === 'signin' ? dict.signInBtn : dict.signUpBtn;
+      }
+
+      function applyTheme(t) {
+        state.theme = t;
+        document.body.setAttribute('data-theme', t);
+        document.querySelectorAll('[data-set-theme]').forEach(b => {
+          const on = b.getAttribute('data-set-theme') === t;
+          b.classList.toggle('ring-2', on);
+          b.classList.toggle('ring-white', on);
+          b.classList.toggle('scale-110', on);
+        });
+        savePrefs();
+      }
+
+      function showTopView(isLoggedIn) {
+        document.getElementById('view-auth').classList.toggle('hidden', isLoggedIn);
+        document.getElementById('view-messenger').classList.toggle('hidden', !isLoggedIn);
+        document.getElementById('btn-signout').classList.toggle('hidden', !isLoggedIn);
+        document.getElementById('btn-header-dialer').classList.toggle('hidden', !isLoggedIn);
+      }
+
+      function updateActiveHeaderPresence() {
+        const c = state.connections.find(x => x.code === state.activeCode);
+        if (!c) return;
+        const dot = document.getElementById('space-online-dot');
+        const txt = document.getElementById('space-online-text');
+        dot.className = c.online ? 'w-2 h-2 rounded-full bg-emerald-500 inline-block' : 'w-2 h-2 rounded-full bg-slate-300 inline-block';
+        txt.textContent = c.online ? 'Online' : 'Offline';
+      }
+
+      function renderSidebar() {
+        if (!state.currentUser) return;
+        document.getElementById('me-name').textContent = state.currentUser.name;
+        document.getElementById('me-code').textContent = state.currentUser.code;
+        document.getElementById('me-avatar').textContent = state.currentUser.initials || state.currentUser.name.slice(0, 2).toUpperCase();
+        document.getElementById('empty-my-code').textContent = state.currentUser.code;
+
+        // Status strip
+        const strip = document.getElementById('status-strip');
+        strip.innerHTML = '';
+        const myBtn = document.createElement('button');
+        myBtn.type = 'button';
+        myBtn.className = 'flex flex-col items-center gap-1 shrink-0 w-14';
+        myBtn.innerHTML = `<div class="w-11 h-11 rounded-full p-0.5 brand-grad"><div class="w-full h-full rounded-full bg-white flex items-center justify-center text-xs font-extrabold text-teal-700">You</div></div><span class="text-[10px] font-semibold text-slate-600 truncate w-full text-center">My Mood</span>`;
+        myBtn.addEventListener('click', () => {
+          document.getElementById('status-text-input').value = state.currentUser.status || '';
+          document.getElementById('status-modal').classList.remove('hidden');
+        });
+        strip.appendChild(myBtn);
+
+        state.connections.forEach(c => {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'flex flex-col items-center gap-1 shrink-0 w-14';
+          b.innerHTML = `<div class="w-11 h-11 rounded-full p-0.5 bg-gradient-to-tr ${c.color || 'from-teal-500 to-indigo-500'}"><div class="w-full h-full rounded-full bg-white flex items-center justify-center text-xs font-extrabold text-slate-800">${escapeHtml(c.initials)}</div></div><span class="text-[10px] font-semibold text-slate-600 truncate w-full text-center">${escapeHtml(c.name.split(' ')[0])}</span>`;
+          b.addEventListener('click', () => showToast(`${c.name}: ${c.status || 'Online'}`));
+          strip.appendChild(b);
+        });
+
+        // Chat List
+        const listEl = document.getElementById('chat-list');
+        listEl.innerHTML = '';
+        const sorted = [...state.connections].sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0));
+        const filtered = sorted.filter(c => !searchQuery || c.name.toLowerCase().includes(searchQuery.toLowerCase()) || c.code.toLowerCase().includes(searchQuery.toLowerCase()));
+
+        if (!filtered.length) {
+          listEl.innerHTML = `<div class="p-6 text-center text-xs text-slate-400">No connections yet. Paste a friend's <strong class="font-mono text-teal-600">VS-XXXX-XX</strong> code above to start chatting!</div>`;
+          return;
+        }
+
+        filtered.forEach(conn => {
+          const ws = state.workspaces[conn.code];
+          const last = ws && ws.messages && ws.messages.length ? ws.messages[ws.messages.length - 1] : null;
+          const isActive = conn.code === state.activeCode;
+          const row = document.createElement('button');
+          row.type = 'button';
+          row.className = `w-full px-3 py-3 flex items-center gap-3 text-left transition ${isActive ? 'bg-teal-50/90 border-l-4 border-teal-600' : 'hover:bg-slate-50'}`;
+          row.innerHTML = `
+            <div class="relative shrink-0">
+              <div class="w-11 h-11 rounded-full bg-gradient-to-tr ${conn.color || 'from-teal-500 to-indigo-500'} text-white font-extrabold text-xs flex items-center justify-center shadow-sm">${escapeHtml(conn.initials)}</div>
+              <span class="w-3 h-3 rounded-full ${conn.online ? 'bg-emerald-500' : 'bg-slate-300'} border-2 border-white absolute bottom-0 right-0"></span>
+            </div>
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center justify-between gap-1">
+                <div class="flex items-center gap-1 min-w-0">
+                  <span class="text-sm font-extrabold text-slate-900 truncate">${escapeHtml(conn.name)}</span>
+                  ${conn.pinned ? '<span class="text-[10px]">📌</span>' : ''}
+                </div>
+                <span class="text-[10px] text-slate-400 shrink-0">${last ? escapeHtml(last.time) : ''}</span>
+              </div>
+              <div class="flex items-center justify-between gap-2 mt-0.5">
+                <span class="text-xs text-slate-500 truncate">${last ? escapeHtml(last.blur ? '👁️ Secret message' : last.text) : conn.code}</span>
+                ${conn.unread > 0 ? `<span class="px-1.5 py-0.5 rounded-full bg-emerald-500 text-white text-[10px] font-extrabold shrink-0">${conn.unread}</span>` : `<span class="text-[10px] font-mono text-slate-400 shrink-0">${escapeHtml(conn.role)}</span>`}
+              </div>
+            </div>`;
+          row.addEventListener('click', () => openChat(conn.code, true));
+          listEl.appendChild(row);
+        });
+      }
+
+      async function openChat(code, mobileSwitch) {
+        state.activeCode = code;
+        const conn = state.connections.find(c => c.code === code);
+        if (!conn) return;
+        conn.unread = 0;
+
+        document.getElementById('empty-chat-state').classList.add('hidden');
+        document.getElementById('active-chat-wrap').classList.remove('hidden');
+        document.getElementById('space-avatar').textContent = conn.initials;
+        document.getElementById('space-avatar').className = `w-10 h-10 rounded-full bg-gradient-to-tr ${conn.color || 'from-teal-500 to-indigo-500'} text-white font-extrabold text-sm flex items-center justify-center shrink-0 shadow-sm`;
+        document.getElementById('space-contact-name').textContent = conn.name;
+        document.getElementById('space-contact-code').textContent = conn.code;
+        document.getElementById('space-role-badge').textContent = conn.role;
+        updateActiveHeaderPresence();
+
+        if (mobileSwitch && window.innerWidth < 768) {
+          document.getElementById('wa-sidebar').classList.add('hidden');
+          document.getElementById('wa-main').classList.remove('hidden');
+          document.getElementById('wa-main').classList.add('flex');
+        }
+
+        const ws = await fetchWorkspace(state.currentUser.code, code);
+        state.workspaces[code] = ws;
+        renderSidebar();
+        renderChat();
+        renderSheet();
+        renderTasks();
+        renderNotes();
+      }
+
+      function getActiveWorkspace() {
+        return state.activeCode ? state.workspaces[state.activeCode] : null;
+      }
+
+      function renderChat() {
+        const ws = getActiveWorkspace();
+        if (!ws) return;
+        const wrap = document.getElementById('chat-messages');
+        wrap.innerHTML = '';
+        if (!ws.messages.length) {
+          wrap.innerHTML = `<div class="text-center text-xs text-slate-400 py-10">No messages yet. Say hi or start a Voice/Video call!</div>`;
+          return;
+        }
+        ws.messages.forEach(msg => {
+          const isMe = msg.fromCode === state.currentUser.code;
+          const row = document.createElement('div');
+          row.className = `flex flex-col ${isMe ? 'items-end' : 'items-start'}`;
+          const replyHtml = msg.replyTo ? `<div class="mb-1.5 px-2.5 py-1 rounded-lg text-[11px] border-l-2 ${isMe ? 'bg-white/15 border-amber-300 text-white/90' : 'bg-slate-100 border-teal-500 text-slate-600'} truncate">↩ ${escapeHtml(msg.replyTo)}</div>` : '';
+          const destructBadge = msg.destruct ? `<span class="inline-block text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-rose-500 text-white mb-1">💣 10s Self-Destruct</span>` : '';
+          const blurCls = msg.blur ? `secret-blur ${msg.revealed ? 'revealed' : ''}` : '';
+          const reactionsHtml = (msg.reactions || []).map(r => `<span class="px-1.5 py-0.5 rounded-full bg-white shadow text-[11px]">${r}</span>`).join('');
+
+          row.innerHTML = `
+            <div class="max-w-[84%] sm:max-w-[75%] px-3.5 py-2.5 rounded-2xl text-sm shadow-sm ${isMe ? 'bubble-me text-white rounded-br-sm' : 'bg-white border border-slate-200 text-slate-800 rounded-bl-sm'}">
+              ${destructBadge}
+              ${replyHtml}
+              <div data-reveal-id="${msg.id}" class="${blurCls}">${escapeHtml(msg.text)}</div>
+              ${msg.blur && !msg.revealed ? `<div class="text-[10px] mt-1 font-bold ${isMe ? 'text-amber-200' : 'text-purple-600'}">👁️ Tap blurred text to reveal</div>` : ''}
+              <div class="flex items-center justify-between gap-3 mt-1.5 pt-1 border-t ${isMe ? 'border-white/15' : 'border-slate-100'}">
+                <div class="flex items-center gap-2">
+                  <button type="button" data-reply-id="${msg.id}" class="text-[10px] font-bold opacity-80 hover:opacity-100">Reply</button>
+                  <button type="button" data-react-id="${msg.id}" class="text-[11px] opacity-80 hover:opacity-100">❤️</button>
+                </div>
+                <span class="text-[10px] ${isMe ? 'text-white/80' : 'text-slate-400'}">${escapeHtml(msg.time)} ${isMe ? '<span class="text-sky-200 font-bold">✓✓</span>' : ''}</span>
+              </div>
+            </div>
+            ${reactionsHtml ? `<div class="flex gap-1 -mt-1.5 px-2">${reactionsHtml}</div>` : ''}`;
+          wrap.appendChild(row);
+        });
+        wrap.scrollTop = wrap.scrollHeight;
+      }
+
+      function sendMessage(text) {
+        const clean = text.trim();
+        if (!clean || !state.activeCode || !state.currentUser) return;
+        const msg = {
+          id: Date.now(),
+          fromCode: state.currentUser.code,
+          text: clean,
+          time: new Date().toTimeString().slice(0, 5),
+          reactions: [],
+          replyTo: replyToText,
+          blur: blurMode,
+          destruct: destructMode
+        };
+        replyToText = null;
+        document.getElementById('reply-banner').classList.add('hidden');
+        playTone(660, 0.08, 'sine', 0.16);
+
+        if (HAS_BACKEND && socket) {
+          socket.emit('chat:send', { fromCode: state.currentUser.code, toCode: state.activeCode, message: msg });
+        } else {
+          const ws = getActiveWorkspace();
+          ws.messages.push(msg);
+          const db = loadLocalFallbackDb();
+          db.workspaces[[state.currentUser.code, state.activeCode].sort().join('__')] = ws;
+          saveLocalFallbackDb(db);
+          renderChat();
+          renderSidebar();
+          if (msg.destruct) {
+            setTimeout(() => {
+              ws.messages = ws.messages.filter(m => m.id !== msg.id);
+              renderChat(); renderSidebar();
+            }, 10000);
+          }
+        }
+      }
+
+      // --- LIVE SHEET ---
+      function evalFormula(raw, rows) {
+        const s = String(raw || '').trim();
+        if (!s.startsWith('=')) return s;
+        const m = s.match(/^=(SUM|AVG|MAX|MIN|COUNT)\(([A-D])(\d+):([A-D])(\d+)\)$/i);
+        if (!m) return s;
+        const fn = m[1].toUpperCase();
+        const colIdx = m[2].toUpperCase().charCodeAt(0) - 65;
+        const r1 = Math.max(1, parseInt(m[3], 10)) - 1;
+        const r2 = Math.min(rows.length, parseInt(m[5], 10)) - 1;
+        const nums = [];
+        for (let r = r1; r <= r2; r++) {
+          const v = parseFloat(rows[r]?.[colIdx]);
+          if (!isNaN(v)) nums.push(v);
+        }
+        if (!nums.length) return '0';
+        const sum = nums.reduce((a, b) => a + b, 0);
+        if (fn === 'SUM') return String(Number(sum.toFixed(2)));
+        if (fn === 'AVG') return String(Number((sum / nums.length).toFixed(2)));
+        if (fn === 'MAX') return String(Math.max(...nums));
+        if (fn === 'MIN') return String(Math.min(...nums));
+        if (fn === 'COUNT') return String(nums.length);
+        return s;
+      }
+
+      function syncSheet() {
+        const ws = getActiveWorkspace();
+        if (!ws) return;
+        if (HAS_BACKEND && socket) socket.emit('sheet:update', { fromCode: state.currentUser.code, toCode: state.activeCode, sheet: ws.sheet });
+      }
+
+      function renderSheet() {
+        const ws = getActiveWorkspace();
+        if (!ws || !ws.sheet) return;
+        const tbody = document.getElementById('sheet-tbody');
+        tbody.innerHTML = '';
+        ws.sheet.forEach((row, rIdx) => {
+          const tr = document.createElement('tr');
+          tr.className = rIdx % 2 === 0 ? 'bg-white' : 'bg-slate-50/60';
+          let html = `<td class="p-2 border-b border-r border-slate-200 text-center font-bold text-slate-400">${rIdx + 1}</td>`;
+          for (let c = 0; c < 4; c++) {
+            const raw = row[c] ?? '';
+            const disp = evalFormula(raw, ws.sheet);
+            const isF = String(raw).trim().startsWith('=');
+            html += `<td class="p-0 border-b ${c < 3 ? 'border-r' : ''} border-slate-200"><input type="text" data-row="${rIdx}" data-col="${c}" value="${escapeHtml(disp)}" data-raw="${escapeHtml(raw)}" class="sheet-cell w-full px-2.5 py-2 bg-transparent text-xs ${isF ? 'font-extrabold text-teal-700' : 'text-slate-700'}" /></td>`;
+          }
+          tr.innerHTML = html;
+          tbody.appendChild(tr);
+        });
+        updateSheetChart();
+      }
+
+      function updateSheetChart() {
+        const wrap = document.getElementById('sheet-chart-wrap');
+        wrap.classList.toggle('hidden', !sheetChartVisible);
+        if (!sheetChartVisible || typeof Chart === 'undefined') return;
+        const ws = getActiveWorkspace();
+        if (!ws || !ws.sheet) return;
+        const labels = [], colB = [], colC = [];
+        ws.sheet.forEach((row, i) => {
+          if (String(row[1]).trim().startsWith('=')) return;
+          const b = parseFloat(evalFormula(row[1], ws.sheet));
+          const c = parseFloat(evalFormula(row[2], ws.sheet));
+          if (!isNaN(b) || !isNaN(c)) {
+            labels.push(row[0] || `Row ${i + 1}`);
+            colB.push(isNaN(b) ? 0 : b);
+            colC.push(isNaN(c) ? 0 : c);
+          }
+        });
+        const canvas = document.getElementById('sheet-chart-canvas');
+        if (!canvas) return;
+        if (sheetChart) sheetChart.destroy();
+        sheetChart = new Chart(canvas.getContext('2d'), {
+          type: 'bar',
+          data: {
+            labels,
+            datasets: [
+              { label: 'Col B', data: colB, backgroundColor: 'rgba(13, 148, 136, 0.85)', borderRadius: 6 },
+              { label: 'Col C', data: colC, backgroundColor: 'rgba(99, 102, 241, 0.75)', borderRadius: 6 }
+            ]
+          },
+          options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true } } }
+        });
+      }
+
+      // --- WHITEBOARD (Synced Live!) ---
+      let boardDrawing = false, boardColor = '#0d9488', boardSize = 4, lastPt = null;
+
+      function resizeWhiteboard() {
+        const cont = document.getElementById('board-container');
+        const c = document.getElementById('whiteboard-canvas');
+        if (!cont || !c) return;
+        const rect = cont.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        const prev = c.toDataURL();
+        c.width = rect.width; c.height = rect.height;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, c.width, c.height);
+        const img = new Image(); img.onload = () => ctx.drawImage(img, 0, 0); img.src = prev;
+      }
+
+      function drawStrokeOnCanvas(s) {
+        const c = document.getElementById('whiteboard-canvas');
+        if (!c) return;
+        const ctx = c.getContext('2d');
+        ctx.beginPath();
+        ctx.moveTo(s.x1 * c.width, s.y1 * c.height);
+        ctx.lineTo(s.x2 * c.width, s.y2 * c.height);
+        ctx.strokeStyle = s.color;
+        ctx.lineWidth = s.size;
+        ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        ctx.stroke();
+      }
+
+      function clearCanvasLocal() {
+        const c = document.getElementById('whiteboard-canvas');
+        if (!c) return;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, c.width, c.height);
+      }
+
+      function initWhiteboard() {
+        const c = document.getElementById('whiteboard-canvas');
+        const pt = e => { const r = c.getBoundingClientRect(); return { x: (e.clientX - r.left) / (r.width || 1), y: (e.clientY - r.top) / (r.height || 1) }; };
+        c.addEventListener('pointerdown', e => { boardDrawing = true; lastPt = pt(e); c.setPointerCapture(e.pointerId); });
+        c.addEventListener('pointermove', e => {
+          if (!boardDrawing || !lastPt) return;
+          const p = pt(e);
+          const stroke = { x1: lastPt.x, y1: lastPt.y, x2: p.x, y2: p.y, color: boardColor, size: boardColor === '#ffffff' ? boardSize * 3 : boardSize };
+          drawStrokeOnCanvas(stroke);
+          if (HAS_BACKEND && socket && state.activeCode) {
+            socket.emit('board:stroke', { fromCode: state.currentUser.code, toCode: state.activeCode, stroke });
+          }
+          lastPt = p;
+        });
+        const stop = () => { boardDrawing = false; lastPt = null; };
+        c.addEventListener('pointerup', stop);
+        c.addEventListener('pointercancel', stop);
+      }
+
+      // --- TASKS & NOTES ---
+      function syncTasks() {
+        const ws = getActiveWorkspace();
+        if (ws && HAS_BACKEND && socket) socket.emit('tasks:update', { fromCode: state.currentUser.code, toCode: state.activeCode, tasks: ws.tasks });
+      }
+
+      function renderTasks() {
+        const ws = getActiveWorkspace();
+        if (!ws || !ws.tasks) return;
+        const cols = { todo: document.getElementById('col-todo'), doing: document.getElementById('col-doing'), done: document.getElementById('col-done') };
+        Object.values(cols).forEach(el => (el.innerHTML = ''));
+        const counts = { todo: 0, doing: 0, done: 0 };
+        ws.tasks.forEach(t => {
+          counts[t.status] = (counts[t.status] || 0) + 1;
+          const badge = t.priority === 'High' ? 'bg-rose-100 text-rose-700' : t.priority === 'Medium' ? 'bg-amber-100 text-amber-700' : 'bg-sky-100 text-sky-700';
+          const card = document.createElement('div');
+          card.className = 'p-2.5 rounded-xl bg-white border border-slate-200 shadow-sm space-y-2';
+          card.innerHTML = `
+            <div class="flex items-start justify-between gap-2">
+              <span class="text-xs font-bold text-slate-800">${escapeHtml(t.title)}</span>
+              <span class="text-[10px] font-bold px-1.5 py-0.5 rounded-full ${badge}">${escapeHtml(t.priority)}</span>
+            </div>
+            <div class="flex items-center justify-between pt-1 border-t border-slate-100">
+              <div class="flex gap-1">
+                ${t.status !== 'todo' ? `<button type="button" data-move-task="${t.id}" data-to="todo" class="px-1.5 py-0.5 rounded bg-slate-100 text-[10px] font-bold">To Do</button>` : ''}
+                ${t.status !== 'doing' ? `<button type="button" data-move-task="${t.id}" data-to="doing" class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-bold">Doing</button>` : ''}
+                ${t.status !== 'done' ? `<button type="button" data-move-task="${t.id}" data-to="done" class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold">Done ✓</button>` : ''}
+              </div>
+              <button type="button" data-del-task="${t.id}" class="text-[10px] text-rose-500 font-bold">✕</button>
+            </div>`;
+          if (cols[t.status]) cols[t.status].appendChild(card);
+        });
+        document.getElementById('count-todo').textContent = counts.todo;
+        document.getElementById('count-doing').textContent = counts.doing;
+        document.getElementById('count-done').textContent = counts.done;
+        document.getElementById('task-progress-bar').style.width = (ws.tasks.length ? Math.round((counts.done / ws.tasks.length) * 100) : 0) + '%';
+      }
+
+      function renderNotes() {
+        const ws = getActiveWorkspace();
+        if (ws) document.getElementById('notes-textarea').value = ws.notes || '';
+      }
+
+      function switchSpaceTab(tabName) {
+        activeSpaceTab = tabName;
+        document.querySelectorAll('.space-panel').forEach(p => p.classList.add('hidden'));
+        const panel = document.getElementById('panel-' + tabName);
+        if (panel) panel.classList.remove('hidden');
+        document.querySelectorAll('.space-tab-btn').forEach(b => {
+          const on = b.getAttribute('data-space-tab') === tabName;
+          b.className = on
+            ? 'space-tab-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-teal-600 text-white shadow-sm flex items-center gap-1.5 shrink-0 transition'
+            : 'space-tab-btn px-3 py-1.5 rounded-xl text-xs font-bold text-slate-600 hover:bg-white flex items-center gap-1.5 shrink-0 transition';
+        });
+        if (tabName === 'board') setTimeout(resizeWhiteboard, 40);
+        if (tabName === 'sheet') setTimeout(updateSheetChart, 40);
+      }
+
+      function setAuthTab(mode) {
+        authMode = mode;
+        const isUp = mode === 'signup';
+        document.getElementById('field-name-wrap').classList.toggle('hidden', !isUp);
+        document.getElementById('tab-signup').className = isUp ? 'py-2 rounded-lg text-sm font-bold bg-white shadow-sm text-teal-700 transition' : 'py-2 rounded-lg text-sm font-bold text-slate-500 hover:text-slate-700 transition';
+        document.getElementById('tab-signin').className = !isUp ? 'py-2 rounded-lg text-sm font-bold bg-white shadow-sm text-teal-700 transition' : 'py-2 rounded-lg text-sm font-bold text-slate-500 hover:text-slate-700 transition';
+        document.getElementById('auth-error').classList.add('hidden');
+        applyLanguage();
+      }
+
+      function bindEvents() {
+        document.querySelectorAll('[data-set-theme]').forEach(b => b.addEventListener('click', () => applyTheme(b.getAttribute('data-set-theme'))));
+        document.getElementById('btn-lang').addEventListener('click', () => { state.lang = state.lang === 'te' ? 'en' : 'te'; savePrefs(); applyLanguage(); });
+        document.getElementById('btn-sound').addEventListener('click', () => { state.soundOn = !state.soundOn; savePrefs(); showToast(state.soundOn ? 'Sound ON' : 'Muted'); });
+
+        // Auth
+        document.getElementById('tab-signup').addEventListener('click', () => setAuthTab('signup'));
+        document.getElementById('tab-signin').addEventListener('click', () => setAuthTab('signin'));
+        document.getElementById('auth-form').addEventListener('submit', async e => {
+          e.preventDefault();
+          const uid = document.getElementById('auth-userid').value.trim();
+          const pass = document.getElementById('auth-pass').value;
+          const name = document.getElementById('auth-name').value.trim() || uid;
+          const errEl = document.getElementById('auth-error');
+          errEl.classList.add('hidden');
+          try {
+            const data = await apiPost(authMode === 'signup' ? '/api/signup' : '/api/signin', { userId: uid, password: pass, name });
+            state.currentUser = data.user;
+            state.connections = data.user.connections || [];
+            state.rememberLogin = document.getElementById('auth-remember').checked;
+            savePrefs();
+            showTopView(true);
+            renderSidebar();
+            connectSocket();
+            showToast(`Signed in! Your Permanent Code: ${state.currentUser.code}`);
+          } catch (err) {
+            errEl.textContent = err.message;
+            errEl.classList.remove('hidden');
+          }
+        });
+
+        document.getElementById('btn-signout').addEventListener('click', () => {
+          if (socket) { socket.disconnect(); socket = null; }
+          state.currentUser = null; state.connections = []; state.activeCode = null;
+          savePrefs(); showTopView(false);
+        });
+
+        // Sidebar & Connect
+        document.getElementById('btn-copy-my-code').addEventListener('click', () => { copyText(state.currentUser.code); showToast(`Copied ${state.currentUser.code}`); });
+        document.querySelectorAll('.role-pick-btn').forEach(b => b.addEventListener('click', () => {
+          selectedRole = b.getAttribute('data-role-pick');
+          document.querySelectorAll('.role-pick-btn').forEach(x => x.className = x.getAttribute('data-role-pick') === selectedRole ? 'role-pick-btn px-2 py-0.5 rounded-md font-bold bg-teal-600 text-white' : 'role-pick-btn px-2 py-0.5 rounded-md font-bold text-slate-500');
+        }));
+
+        document.getElementById('connect-form').addEventListener('submit', async e => {
+          e.preventDefault();
+          const inp = document.getElementById('connect-code-input');
+          const code = inp.value.trim().toUpperCase();
+          if (code.length < 4) { showToast('Enter a valid VS-XXXX-XX code'); return; }
+          try {
+            const res = await apiPost('/api/connect', { userId: state.currentUser.userId, code, role: selectedRole });
+            state.connections = res.user.connections || [];
+            state.workspaces[res.contact.code] = res.workspace;
+            inp.value = '';
+            openChat(res.contact.code, true);
+          } catch (err) {
+            showToast(err.message);
+          }
+        });
+
+        document.getElementById('btn-quick-code-call').addEventListener('click', () => {
+          const val = document.getElementById('connect-code-input').value.trim() || state.activeCode;
+          if (val) initiateCall(val, false);
+        });
+        document.getElementById('btn-quick-code-video').addEventListener('click', () => {
+          const val = document.getElementById('connect-code-input').value.trim() || state.activeCode;
+          if (val) initiateCall(val, true);
+        });
+
+        document.getElementById('chat-search-input').addEventListener('input', e => { searchQuery = e.target.value; renderSidebar(); });
+        document.getElementById('btn-mobile-back').addEventListener('click', () => {
+          document.getElementById('wa-main').classList.add('hidden');
+          document.getElementById('wa-sidebar').classList.remove('hidden');
+        });
+
+        // Header Dialer & Modals
+        document.getElementById('btn-header-dialer').addEventListener('click', () => document.getElementById('dialer-modal').classList.remove('hidden'));
+        document.getElementById('btn-close-dialer').addEventListener('click', () => document.getElementById('dialer-modal').classList.add('hidden'));
+        document.getElementById('btn-dialer-voice').addEventListener('click', () => {
+          const c = document.getElementById('dialer-code-input').value.trim();
+          document.getElementById('dialer-modal').classList.add('hidden');
+          initiateCall(c, false);
+        });
+        document.getElementById('btn-dialer-video').addEventListener('click', () => {
+          const c = document.getElementById('dialer-code-input').value.trim();
+          document.getElementById('dialer-modal').classList.add('hidden');
+          initiateCall(c, true);
+        });
+
+        // Notifications & Ringtone Settings
+        document.getElementById('btn-notif-center').addEventListener('click', () => { updateNotifStatusUI(); document.getElementById('notif-modal').classList.remove('hidden'); });
+        document.getElementById('btn-close-notif').addEventListener('click', () => document.getElementById('notif-modal').classList.add('hidden'));
+        document.getElementById('btn-enable-notif').addEventListener('click', () => {
+          if (typeof Notification === 'undefined') { showToast('Browser notifications unavailable'); return; }
+          Notification.requestPermission().then(res => { updateNotifStatusUI(); showToast(res === 'granted' ? 'Notifications enabled! 🔔' : 'Permission not granted'); }).catch(() => {});
+        });
+        document.getElementById('ring-volume').addEventListener('input', e => { document.getElementById('ring-volume-val').textContent = e.target.value + '%'; });
+        document.getElementById('btn-preview-incoming').addEventListener('click', () => { playLoudIncomingTune(); showToast('🔊 Incoming Ringtone'); });
+        document.getElementById('btn-preview-outgoing').addEventListener('click', () => { playLoudOutgoingRingback(); showToast('📞 Outgoing Ringback'); });
+
+        // Status modal
+        document.getElementById('btn-add-status').addEventListener('click', () => {
+          document.getElementById('status-text-input').value = state.currentUser?.status || '';
+          document.getElementById('status-modal').classList.remove('hidden');
+        });
+        document.getElementById('btn-close-status').addEventListener('click', () => document.getElementById('status-modal').classList.add('hidden'));
+        document.getElementById('status-form').addEventListener('submit', async e => {
+          e.preventDefault();
+          const st = document.getElementById('status-text-input').value.trim() || 'Online';
+          await apiPost('/api/status', { userId: state.currentUser.userId, status: st });
+          state.currentUser.status = st;
+          document.getElementById('status-modal').classList.add('hidden');
+          showToast('Status updated');
+        });
+
+        // Mobile bottom nav
+        document.getElementById('mnav-chats').addEventListener('click', () => { document.getElementById('wa-main').classList.add('hidden'); document.getElementById('wa-sidebar').classList.remove('hidden'); });
+        document.getElementById('mnav-calls').addEventListener('click', () => document.getElementById('dialer-modal').classList.remove('hidden'));
+        document.getElementById('mnav-status').addEventListener('click', () => document.getElementById('status-modal').classList.remove('hidden'));
+        document.getElementById('mnav-alerts').addEventListener('click', () => { updateNotifStatusUI(); document.getElementById('notif-modal').classList.remove('hidden'); });
+
+        // Pin & Tabs
+        document.getElementById('btn-pin-chat').addEventListener('click', async () => {
+          if (!state.activeCode) return;
+          const res = await apiPost('/api/pin', { userId: state.currentUser.userId, code: state.activeCode });
+          const c = state.connections.find(x => x.code === state.activeCode);
+          if (c) c.pinned = res.pinned;
+          renderSidebar();
+          showToast(res.pinned ? 'Chat pinned 📌' : 'Chat unpinned');
+        });
+        document.querySelectorAll('.space-tab-btn').forEach(b => b.addEventListener('click', () => switchSpaceTab(b.getAttribute('data-space-tab'))));
+
+        // Chat interactions
+        document.getElementById('btn-mode-destruct').addEventListener('click', e => {
+          destructMode = !destructMode;
+          e.currentTarget.className = destructMode ? 'px-2.5 py-1 rounded-full bg-rose-500 text-white text-[11px] font-bold shrink-0 transition' : 'px-2.5 py-1 rounded-full bg-slate-100 hover:bg-rose-50 text-slate-600 text-[11px] font-bold shrink-0 transition';
+        });
+        document.getElementById('btn-mode-blur').addEventListener('click', e => {
+          blurMode = !blurMode;
+          e.currentTarget.className = blurMode ? 'px-2.5 py-1 rounded-full bg-purple-600 text-white text-[11px] font-bold shrink-0 transition' : 'px-2.5 py-1 rounded-full bg-slate-100 hover:bg-purple-50 text-slate-600 text-[11px] font-bold shrink-0 transition';
+        });
+        document.getElementById('btn-cancel-reply').addEventListener('click', () => { replyToText = null; document.getElementById('reply-banner').classList.add('hidden'); });
+        document.getElementById('chat-form').addEventListener('submit', e => { e.preventDefault(); const i = document.getElementById('chat-input'); sendMessage(i.value); i.value = ''; });
+        let typingT = null;
+        document.getElementById('chat-input').addEventListener('input', () => {
+          if (HAS_BACKEND && socket && state.activeCode) {
+            socket.emit('chat:typing', { fromCode: state.currentUser.code, toCode: state.activeCode, isTyping: true });
+            clearTimeout(typingT);
+            typingT = setTimeout(() => socket.emit('chat:typing', { fromCode: state.currentUser.code, toCode: state.activeCode, isTyping: false }), 900);
+          }
+        });
+        document.getElementById('chat-messages').addEventListener('click', e => {
+          const ws = getActiveWorkspace(); if (!ws) return;
+          const replyBtn = e.target.closest('[data-reply-id]');
+          const reactBtn = e.target.closest('[data-react-id]');
+          const revEl = e.target.closest('[data-reveal-id]');
+          if (replyBtn) {
+            const m = ws.messages.find(x => x.id === Number(replyBtn.getAttribute('data-reply-id')));
+            if (m) { replyToText = m.text; document.getElementById('reply-preview-text').textContent = m.text; document.getElementById('reply-banner').classList.remove('hidden'); document.getElementById('chat-input').focus(); }
+          } else if (reactBtn) {
+            const mid = Number(reactBtn.getAttribute('data-react-id'));
+            if (HAS_BACKEND && socket) socket.emit('chat:react', { fromCode: state.currentUser.code, toCode: state.activeCode, messageId: mid, emoji: '❤️' });
+            else { const m = ws.messages.find(x => x.id === mid); if (m) { m.reactions = m.reactions || []; if (!m.reactions.includes('❤️')) m.reactions.push('❤️'); renderChat(); } }
+          } else if (revEl) {
+            const m = ws.messages.find(x => x.id === Number(revEl.getAttribute('data-reveal-id')));
+            if (m && m.blur) { m.revealed = !m.revealed; renderChat(); }
+          }
+        });
+
+        // Sheet
+        const tbody = document.getElementById('sheet-tbody');
+        tbody.addEventListener('focusin', e => { if (e.target.classList.contains('sheet-cell')) e.target.value = e.target.getAttribute('data-raw') || ''; });
+        tbody.addEventListener('focusout', e => {
+          if (!e.target.classList.contains('sheet-cell')) return;
+          const ws = getActiveWorkspace(); if (!ws) return;
+          ws.sheet[Number(e.target.getAttribute('data-row'))][Number(e.target.getAttribute('data-col'))] = e.target.value;
+          syncSheet(); renderSheet();
+        });
+        document.getElementById('btn-sheet-addrow').addEventListener('click', () => { const ws = getActiveWorkspace(); if (ws) { ws.sheet.push(['', '', '', '']); syncSheet(); renderSheet(); } });
+        document.getElementById('btn-sheet-chart').addEventListener('click', () => { sheetChartVisible = !sheetChartVisible; updateSheetChart(); });
+        document.getElementById('btn-sheet-csv').addEventListener('click', () => {
+          const ws = getActiveWorkspace(); if (!ws) return;
+          const lines = ws.sheet.map(r => r.map(c => `"${String(evalFormula(c, ws.sheet)).replace(/"/g, '""')}"`).join(','));
+          const url = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/csv' }));
+          const a = document.createElement('a'); a.href = url; a.download = `vibesync_${state.activeCode}.csv`; a.click(); URL.revokeObjectURL(url);
+        });
+
+        // Whiteboard
+        document.querySelectorAll('.brush-swatch').forEach(sw => sw.addEventListener('click', () => {
+          boardColor = sw.getAttribute('data-brush-color');
+          document.querySelectorAll('.brush-swatch').forEach(x => x.classList.remove('ring-2', 'ring-slate-900'));
+          sw.classList.add('ring-2', 'ring-slate-900');
+        }));
+        document.getElementById('brush-size').addEventListener('input', e => { boardSize = Number(e.target.value); });
+        document.getElementById('btn-board-clear').addEventListener('click', () => {
+          clearCanvasLocal();
+          if (HAS_BACKEND && socket && state.activeCode) socket.emit('board:clear', { fromCode: state.currentUser.code, toCode: state.activeCode });
+        });
+        document.getElementById('btn-board-save').addEventListener('click', () => {
+          const a = document.createElement('a'); a.href = document.getElementById('whiteboard-canvas').toDataURL('image/png'); a.download = 'vibesync_board.png'; a.click();
+        });
+
+        // Tasks & Notes
+        document.getElementById('task-form').addEventListener('submit', e => {
+          e.preventDefault();
+          const inp = document.getElementById('task-title-input');
+          const ws = getActiveWorkspace();
+          if (!inp.value.trim() || !ws) return;
+          ws.tasks.unshift({ id: Date.now(), title: inp.value.trim(), priority: document.getElementById('task-priority-input').value, status: 'todo' });
+          inp.value = ''; syncTasks(); renderTasks();
+        });
+        document.getElementById('panel-tasks').addEventListener('click', e => {
+          const ws = getActiveWorkspace(); if (!ws) return;
+          const m = e.target.closest('[data-move-task]');
+          const d = e.target.closest('[data-del-task]');
+          if (m) { const t = ws.tasks.find(x => x.id === Number(m.getAttribute('data-move-task'))); if (t) { t.status = m.getAttribute('data-to'); syncTasks(); renderTasks(); } }
+          else if (d) { ws.tasks = ws.tasks.filter(x => x.id !== Number(d.getAttribute('data-del-task'))); syncTasks(); renderTasks(); }
+        });
+        let notesT = null;
+        document.getElementById('notes-textarea').addEventListener('input', e => {
+          const ws = getActiveWorkspace(); if (!ws) return;
+          ws.notes = e.target.value;
+          clearTimeout(notesT);
+          notesT = setTimeout(() => { if (HAS_BACKEND && socket) socket.emit('notes:update', { fromCode: state.currentUser.code, toCode: state.activeCode, notes: ws.notes }); }, 200);
+        });
+        document.getElementById('btn-copy-notes').addEventListener('click', () => { copyText(document.getElementById('notes-textarea').value); showToast('Notes copied!'); });
+
+        // Call buttons
+        document.getElementById('btn-voice-call').addEventListener('click', () => initiateCall(state.activeCode, false));
+        document.getElementById('btn-video-call').addEventListener('click', () => initiateCall(state.activeCode, true));
+        document.getElementById('btn-call-end').addEventListener('click', () => endActiveCall(true));
+        document.getElementById('btn-call-mute').addEventListener('click', e => {
+          callMuted = !callMuted;
+          if (localStream) localStream.getAudioTracks().forEach(t => (t.enabled = !callMuted));
+          e.currentTarget.classList.toggle('bg-rose-600', callMuted);
+        });
+        document.getElementById('btn-call-cam').addEventListener('click', () => {
+          callCamOn = !callCamOn;
+          if (localStream) localStream.getVideoTracks().forEach(t => (t.enabled = callCamOn));
+          document.getElementById('call-video-stage').classList.toggle('opacity-40', !callCamOn);
+        });
+        document.getElementById('btn-call-flip').addEventListener('click', async () => {
+          if (!activeCallIsVideo || !localStream) return;
+          facingMode = facingMode === 'user' ? 'environment' : 'user';
+          try {
+            const newStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode }, audio: false });
+            const newTrack = newStream.getVideoTracks()[0];
+            const sender = pc?.getSenders().find(s => s.track && s.track.kind === 'video');
+            if (sender) await sender.replaceTrack(newTrack);
+            localStream.getVideoTracks().forEach(t => t.stop());
+            localStream.removeTrack(localStream.getVideoTracks()[0]);
+            localStream.addTrack(newTrack);
+            document.getElementById('local-video').srcObject = localStream;
+          } catch (e) { showToast('Camera flip unavailable on this device.'); }
+        });
+        document.getElementById('btn-call-speaker').addEventListener('click', e => {
+          callSpeakerOn = !callSpeakerOn;
+          const ra = document.getElementById('remote-audio');
+          if (ra) ra.muted = !callSpeakerOn;
+          e.currentTarget.classList.toggle('bg-emerald-600', callSpeakerOn);
+        });
+        document.getElementById('btn-unlock-audio').addEventListener('click', () => {
+          const ra = document.getElementById('remote-audio');
+          if (ra) { ra.muted = false; ra.play().catch(() => {}); }
+          document.getElementById('btn-unlock-audio').classList.add('hidden');
+        });
+
+        // Incoming Call Accept / Decline
+        document.getElementById('btn-inc-decline').addEventListener('click', () => {
+          stopAllRinging();
+          document.getElementById('incoming-call-modal').classList.add('hidden');
+          if (incomingOfferPayload && socket) {
+            socket.emit('call:decline', { fromCode: state.currentUser.code, toCode: incomingOfferPayload.fromCode });
+          }
+          incomingOfferPayload = null;
+        });
+
+        document.getElementById('btn-inc-accept').addEventListener('click', async () => {
+          stopAllRinging();
+          document.getElementById('incoming-call-modal').classList.add('hidden');
+          if (!incomingOfferPayload) return;
+          const { fromCode, fromName, fromInitials, isVideo } = incomingOfferPayload;
+          activeCallPeer = fromCode;
+          activeCallIsVideo = isVideo;
+          document.getElementById('call-mode-text').textContent = isVideo ? 'Code Video Call' : 'Code Voice Call';
+          document.getElementById('call-avatar').textContent = fromInitials || fromCode.slice(-2);
+          document.getElementById('call-contact-name').textContent = fromName || fromCode;
+          document.getElementById('call-contact-code').textContent = `Code: ${fromCode}`;
+          document.getElementById('call-status').textContent = 'Connecting...';
+          document.getElementById('call-video-stage').classList.toggle('hidden', !isVideo);
+          document.getElementById('call-modal').classList.remove('hidden');
+
+          try {
+            await acquireMedia(isVideo);
+            await setupPeerConnection(fromCode);
+            socket.emit('call:accept', { fromCode: state.currentUser.code, toCode: fromCode });
+          } catch (err) {
+            showToast(err.message);
+            endActiveCall(true);
+          }
+        });
+
+        window.addEventListener('resize', () => { if (activeSpaceTab === 'board') resizeWhiteboard(); });
+      }
+
+      async function init() {
+        loadSavedPrefs();
+        applyTheme(state.theme);
+        bindEvents();
+        initWhiteboard();
+        applyLanguage();
+        updateNotifStatusUI();
+
+        if (HAS_BACKEND && 'serviceWorker' in navigator) {
+          navigator.serviceWorker.register('/sw.js').catch(() => {});
+        }
+
+        if (state.currentUser && state.rememberLogin) {
+          if (HAS_BACKEND) {
+            try {
+              const r = await fetch(`/api/profile/${encodeURIComponent(state.currentUser.userId)}`);
+              if (r.ok) {
+                const d = await r.json();
+                state.currentUser = d.user;
+                state.connections = d.user.connections || [];
+              }
+            } catch (e) {}
+          } else {
+            const db = loadLocalFallbackDb();
+            if (db.users[state.currentUser.userId]) {
+              state.currentUser = db.users[state.currentUser.userId];
+              state.connections = state.currentUser.connections || [];
+            }
+          }
+          showTopView(true);
+          renderSidebar();
+          connectSocket();
+        } else {
+          showTopView(false);
+        }
+        if (window.lucide) window.lucide.createIcons();
+      }
+
+      window.addEventListener('DOMContentLoaded', init);
+    })();
+  </script>
+</body>
+</html>
