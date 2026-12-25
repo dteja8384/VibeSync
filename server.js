@@ -353,7 +353,7 @@ app.post('/api/connect', (req, res) => {
   const targetCode = normalizeCode(req.body.code);
   const me = store.users[myUserId];
   if (!me) return res.status(404).json({ error: 'Please sign in again.' });
-  if (targetCode.length !== 6) return res.status(400).json({ error: 'Enter a valid 6-digit code (e.g. 482915).' });
+  if (targetCode.length !== 6) return res.status(400).json({ error: 'Enter a valid 6-digit code.' });
   if (targetCode === me.code) return res.status(400).json({ error: 'That is your own code!' });
 
   const targetUid = store.codeToUserId[targetCode];
