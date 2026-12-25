@@ -3,6 +3,7 @@ const http = require('http');
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
+const webpush = require('web-push');
 const { Server } = require('socket.io');
 
 const app = express();
@@ -17,7 +18,7 @@ const STORE_FILE = path.join(DATA_DIR, 'store.json');
 
 app.use(express.json({ limit: '2mb' }));
 
-// Serve static assets from public/ or root (prevents "Cannot GET /" on flat uploads)
+// Serve static assets from public/ or root (prevents "Cannot GET /")
 const PUBLIC_DIR = fs.existsSync(path.join(__dirname, 'public', 'index.html'))
   ? path.join(__dirname, 'public')
   : __dirname;
@@ -29,16 +30,26 @@ app.use(express.static(PUBLIC_DIR));
 // ==========================================================
 function ensureStore() {
   if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
-  if (!fs.existsSync(STORE_FILE)) {
-    const empty = { users: {}, codeToUserId: {}, workspaces: {} };
-    fs.writeFileSync(STORE_FILE, JSON.stringify(empty, null, 2));
-    return empty;
+  let data = { users: {}, codeToUserId: {}, workspaces: {}, pushSubscriptions: {}, vapidKeys: null };
+  if (fs.existsSync(STORE_FILE)) {
+    try {
+      const parsed = JSON.parse(fs.readFileSync(STORE_FILE, 'utf8'));
+      data = Object.assign(data, parsed);
+    } catch (e) {}
   }
-  try {
-    return JSON.parse(fs.readFileSync(STORE_FILE, 'utf8'));
-  } catch (e) {
-    return { users: {}, codeToUserId: {}, workspaces: {} };
+  if (!data.pushSubscriptions) data.pushSubscriptions = {};
+  if (!data.vapidKeys) {
+    if (process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY) {
+      data.vapidKeys = {
+        publicKey: process.env.VAPID_PUBLIC_KEY,
+        privateKey: process.env.VAPID_PRIVATE_KEY
+      };
+    } else {
+      data.vapidKeys = webpush.generateVAPIDKeys();
+    }
+    fs.writeFileSync(STORE_FILE, JSON.stringify(data, null, 2));
   }
+  return data;
 }
 
 let store = ensureStore();
@@ -54,6 +65,10 @@ function persistStore() {
     }
   }, 150);
 }
+
+// Configure Web Push with auto-persisted VAPID keys
+const VAPID_SUBJECT = process.env.VAPID_SUBJECT || 'mailto:support@vibesync.app';
+webpush.setVapidDetails(VAPID_SUBJECT, store.vapidKeys.publicKey, store.vapidKeys.privateKey);
 
 // ==========================================================
 // HELPERS: PASSWORD HASHING & PERMANENT CODE
@@ -106,31 +121,6 @@ function getOrCreateWorkspace(codeA, codeB) {
   return { key, ws: store.workspaces[key] };
 }
 
-function sanitizeUser(u) {
-  return {
-    userId: u.userId,
-    name: u.name,
-    code: u.code,
-    initials: u.initials,
-    color: u.color,
-    status: u.status || 'Online',
-    connections: (u.connections || []).map(c => {
-      const targetUid = store.codeToUserId[c.code];
-      const target = targetUid ? store.users[targetUid] : null;
-      return {
-        code: c.code,
-        role: c.role || 'Friend',
-        pinned: !!c.pinned,
-        name: target ? target.name : c.name || c.code,
-        initials: target ? target.initials : c.initials || c.code.slice(-2),
-        color: target ? target.color : c.color || 'from-teal-500 to-indigo-500',
-        status: target ? target.status : 'Connected via Code',
-        online: onlineSockets.has(c.code)
-      };
-    })
-  };
-}
-
 const AVATAR_COLORS = [
   'from-teal-500 to-emerald-500',
   'from-indigo-500 to-purple-500',
@@ -142,8 +132,11 @@ const AVATAR_COLORS = [
 // Online presence map: permanentCode -> Set of socket.ids
 const onlineSockets = new Map();
 
+// Pending background calls: targetCode -> { fromCode, fromName, fromInitials, isVideo, timer }
+const pendingCalls = new Map();
+
 function emitToCode(code, event, payload) {
-  const set = onlineSockets.get(code.toUpperCase());
+  const set = onlineSockets.get(String(code || '').toUpperCase());
   if (!set) return false;
   for (const sid of set) {
     io.to(sid).emit(event, payload);
@@ -151,8 +144,108 @@ function emitToCode(code, event, payload) {
   return set.size > 0;
 }
 
+async function sendWebPushToCode(code, payload, ttlSeconds) {
+  const upper = String(code || '').toUpperCase();
+  const subs = store.pushSubscriptions[upper] || [];
+  if (!subs.length) return 0;
+
+  let sentCount = 0;
+  const alive = [];
+  for (const sub of subs) {
+    try {
+      await webpush.sendNotification(sub, JSON.stringify(payload), {
+        TTL: ttlSeconds || 45,
+        urgency: 'high'
+      });
+      alive.push(sub);
+      sentCount++;
+    } catch (err) {
+      // Remove expired/revoked subscriptions (404/410)
+      if (err.statusCode !== 404 && err.statusCode !== 410) {
+        alive.push(sub);
+      }
+    }
+  }
+  if (alive.length !== subs.length) {
+    store.pushSubscriptions[upper] = alive;
+    persistStore();
+  }
+  return sentCount;
+}
+
+function clearPendingCall(targetCode) {
+  const upper = String(targetCode || '').toUpperCase();
+  const entry = pendingCalls.get(upper);
+  if (entry && entry.timer) clearTimeout(entry.timer);
+  pendingCalls.delete(upper);
+}
+
+function sanitizeUser(u) {
+  return {
+    userId: u.userId,
+    name: u.name,
+    code: u.code,
+    initials: u.initials,
+    color: u.color,
+    status: u.status || 'Online',
+    connections: (u.connections || []).map(c => {
+      const targetUid = store.codeToUserId[c.code];
+      const target = targetUid ? store.users[targetUid] : null;
+      const hasPush = (store.pushSubscriptions[c.code] || []).length > 0;
+      return {
+        code: c.code,
+        role: c.role || 'Friend',
+        pinned: !!c.pinned,
+        name: target ? target.name : c.name || c.code,
+        initials: target ? target.initials : c.initials || c.code.slice(-2),
+        color: target ? target.color : c.color || 'from-teal-500 to-indigo-500',
+        status: target ? target.status : 'Connected via Code',
+        online: onlineSockets.has(c.code),
+        pushReady: hasPush
+      };
+    })
+  };
+}
+
 // ==========================================================
-// REST API ROUTES
+// PUSH NOTIFICATION API ROUTES
+// ==========================================================
+app.get('/api/push/vapid-public-key', (req, res) => {
+  res.json({ publicKey: store.vapidKeys.publicKey });
+});
+
+app.post('/api/push/subscribe', (req, res) => {
+  const code = String(req.body.code || '').trim().toUpperCase();
+  const subscription = req.body.subscription;
+  if (!code || !subscription || !subscription.endpoint) {
+    return res.status(400).json({ error: 'Valid code and push subscription required.' });
+  }
+  if (!store.pushSubscriptions[code]) store.pushSubscriptions[code] = [];
+  const exists = store.pushSubscriptions[code].some(s => s.endpoint === subscription.endpoint);
+  if (!exists) {
+    store.pushSubscriptions[code].push(subscription);
+    // Keep up to 5 recent devices per user
+    if (store.pushSubscriptions[code].length > 5) {
+      store.pushSubscriptions[code] = store.pushSubscriptions[code].slice(-5);
+    }
+    persistStore();
+  }
+  res.json({ ok: true, devices: store.pushSubscriptions[code].length });
+});
+
+// Background Decline endpoint called directly by Service Worker notification button
+app.post('/api/call/decline', (req, res) => {
+  const fromCode = String(req.body.fromCode || '').trim().toUpperCase();
+  const toCode = String(req.body.toCode || '').trim().toUpperCase();
+  if (fromCode) clearPendingCall(fromCode);
+  if (toCode) {
+    emitToCode(toCode, 'call:declined', { fromCode });
+  }
+  res.json({ ok: true });
+});
+
+// ==========================================================
+// AUTH & WORKSPACE REST API ROUTES
 // ==========================================================
 app.post('/api/signup', (req, res) => {
   const userId = String(req.body.userId || '').trim().toLowerCase();
@@ -169,7 +262,7 @@ app.post('/api/signup', (req, res) => {
   let code = generatePermanentCode(userId, name);
   let suffix = 1;
   while (store.codeToUserId[code]) {
-    code = `${generatePermanentCode(userId + suffix, name)}`;
+    code = generatePermanentCode(userId + suffix, name);
     suffix++;
   }
 
@@ -228,7 +321,6 @@ app.post('/api/connect', (req, res) => {
     return res.status(404).json({ error: `No user found with code ${targetCode}. Ask them to create an account first.` });
   }
 
-  // Add connection for requester
   let myConn = me.connections.find(c => c.code === target.code);
   if (!myConn) {
     myConn = { code: target.code, role, pinned: false, name: target.name, initials: target.initials, color: target.color };
@@ -237,7 +329,6 @@ app.post('/api/connect', (req, res) => {
     myConn.role = role;
   }
 
-  // Also ensure mutual visibility on target's list
   let theirConn = target.connections.find(c => c.code === me.code);
   if (!theirConn) {
     target.connections.unshift({ code: me.code, role, pinned: false, name: me.name, initials: me.initials, color: me.color });
@@ -293,7 +384,7 @@ app.post('/api/pin', (req, res) => {
 });
 
 // ==========================================================
-// SOCKET.IO REAL-TIME MESSAGING, WORKSPACE SYNC & WEBRTC CALLS
+// SOCKET.IO REAL-TIME MESSAGING, BACKGROUND PUSH & WEBRTC CALLS
 // ==========================================================
 io.on('connection', socket => {
   let registeredCode = null;
@@ -304,10 +395,21 @@ io.on('connection', socket => {
     if (!onlineSockets.has(registeredCode)) onlineSockets.set(registeredCode, new Set());
     onlineSockets.get(registeredCode).add(socket.id);
     io.emit('presence:update', { code: registeredCode, online: true });
+
+    // If a call is currently ringing for this user (e.g. they just tapped the Push Notification!), deliver it immediately!
+    const pending = pendingCalls.get(registeredCode);
+    if (pending) {
+      socket.emit('call:incoming', {
+        fromCode: pending.fromCode,
+        fromName: pending.fromName,
+        fromInitials: pending.fromInitials,
+        isVideo: pending.isVideo
+      });
+    }
   });
 
-  // Real-time chat message
-  socket.on('chat:send', ({ fromCode, toCode, message }) => {
+  // Real-time chat message + Background Push Notification if receiver is closed
+  socket.on('chat:send', async ({ fromCode, toCode, message }) => {
     if (!fromCode || !toCode || !message) return;
     const f = fromCode.toUpperCase();
     const t = toCode.toUpperCase();
@@ -328,9 +430,19 @@ io.on('connection', socket => {
     persistStore();
 
     emitToCode(f, 'chat:message', { peerCode: t, message: saved });
-    emitToCode(t, 'chat:message', { peerCode: f, message: saved });
+    const deliveredLive = emitToCode(t, 'chat:message', { peerCode: f, message: saved });
 
-    // Server-enforced 10s self-destruct across both phones
+    if (!deliveredLive) {
+      const senderUid = store.codeToUserId[f];
+      const senderName = senderUid && store.users[senderUid] ? store.users[senderUid].name : f;
+      await sendWebPushToCode(t, {
+        type: 'message',
+        title: `${senderName} (${f})`,
+        body: saved.blur ? '👁️ Sent you a secret message' : saved.text,
+        fromCode: f
+      }, 3600);
+    }
+
     if (saved.destruct) {
       setTimeout(() => {
         const cur = store.workspaces[key];
@@ -364,7 +476,6 @@ io.on('connection', socket => {
     });
   });
 
-  // Live Sheet sync
   socket.on('sheet:update', ({ fromCode, toCode, sheet }) => {
     const f = String(fromCode || '').toUpperCase();
     const t = String(toCode || '').toUpperCase();
@@ -374,7 +485,6 @@ io.on('connection', socket => {
     emitToCode(t, 'sheet:sync', { peerCode: f, sheet });
   });
 
-  // Live Whiteboard stroke sync
   socket.on('board:stroke', ({ fromCode, toCode, stroke }) => {
     emitToCode(String(toCode || '').toUpperCase(), 'board:stroke', {
       peerCode: String(fromCode || '').toUpperCase(),
@@ -388,7 +498,6 @@ io.on('connection', socket => {
     });
   });
 
-  // Live Kanban Tasks sync
   socket.on('tasks:update', ({ fromCode, toCode, tasks }) => {
     const f = String(fromCode || '').toUpperCase();
     const t = String(toCode || '').toUpperCase();
@@ -398,7 +507,6 @@ io.on('connection', socket => {
     emitToCode(t, 'tasks:sync', { peerCode: f, tasks });
   });
 
-  // Live Shared Notes sync
   socket.on('notes:update', ({ fromCode, toCode, notes }) => {
     const f = String(fromCode || '').toUpperCase();
     const t = String(toCode || '').toUpperCase();
@@ -409,37 +517,84 @@ io.on('connection', socket => {
   });
 
   // ==========================================================
-  // REAL PHONE-TO-PHONE WEBRTC VOICE & VIDEO SIGNALING
+  // BACKGROUND-CAPABLE WEBRTC CALL SIGNALING (Works Even When App Is Closed!)
   // ==========================================================
-  socket.on('call:initiate', ({ fromCode, fromName, fromInitials, toCode, isVideo }) => {
+  socket.on('call:initiate', async ({ fromCode, fromName, fromInitials, toCode, isVideo }) => {
+    const caller = String(fromCode || '').toUpperCase();
     const target = String(toCode || '').toUpperCase();
-    const delivered = emitToCode(target, 'call:incoming', {
-      fromCode: String(fromCode || '').toUpperCase(),
-      fromName: fromName || fromCode,
-      fromInitials: fromInitials || 'VS',
+
+    if (!store.codeToUserId[target]) {
+      socket.emit('call:offline', { toCode: target, reason: `No VibeSync account exists for code ${target}.` });
+      return;
+    }
+
+    // Store pending call for 45 seconds so receiver can wake up & answer from Push Notification!
+    clearPendingCall(target);
+    const timeoutId = setTimeout(() => {
+      if (pendingCalls.has(target)) {
+        pendingCalls.delete(target);
+        emitToCode(caller, 'call:missed', { toCode: target });
+        emitToCode(target, 'call:ended', { fromCode: caller });
+      }
+    }, 45000);
+
+    pendingCalls.set(target, {
+      fromCode: caller,
+      fromName: fromName || caller,
+      fromInitials: fromInitials || caller.slice(-2),
+      isVideo: !!isVideo,
+      timer: timeoutId
+    });
+
+    // 1. Try live Socket.IO ring if app is open
+    const deliveredLive = emitToCode(target, 'call:incoming', {
+      fromCode: caller,
+      fromName: fromName || caller,
+      fromInitials: fromInitials || caller.slice(-2),
       isVideo: !!isVideo
     });
-    if (!delivered) {
-      socket.emit('call:offline', { toCode: target });
+
+    // 2. ALWAYS fire high-priority Web Push Notification to wake up closed/backgrounded phone!
+    const pushCount = await sendWebPushToCode(target, {
+      type: 'call',
+      title: `📞 Incoming ${isVideo ? 'Video' : 'Voice'} Call`,
+      body: `${fromName || caller} (${caller}) is calling you on VibeSync! Tap to Answer.`,
+      fromCode: caller,
+      fromName: fromName || caller,
+      toCode: target,
+      isVideo: !!isVideo
+    }, 45);
+
+    if (deliveredLive) {
+      socket.emit('call:ringing_status', { status: 'Ringing...' });
+    } else if (pushCount > 0) {
+      socket.emit('call:ringing_status', { status: 'Ringing phone via Push Notification...' });
+    } else {
+      // Keep ringing for 45s in case they open the app, while letting caller know
+      socket.emit('call:ringing_status', { status: 'Ringing... (Waiting for receiver to open VibeSync)' });
     }
   });
 
   socket.on('call:accept', ({ fromCode, toCode }) => {
-    emitToCode(String(toCode || '').toUpperCase(), 'call:accepted', {
-      fromCode: String(fromCode || '').toUpperCase()
-    });
+    const receiver = String(fromCode || '').toUpperCase();
+    const caller = String(toCode || '').toUpperCase();
+    clearPendingCall(receiver);
+    emitToCode(caller, 'call:accepted', { fromCode: receiver });
   });
 
   socket.on('call:decline', ({ fromCode, toCode }) => {
-    emitToCode(String(toCode || '').toUpperCase(), 'call:declined', {
-      fromCode: String(fromCode || '').toUpperCase()
-    });
+    const receiver = String(fromCode || '').toUpperCase();
+    const caller = String(toCode || '').toUpperCase();
+    clearPendingCall(receiver);
+    emitToCode(caller, 'call:declined', { fromCode: receiver });
   });
 
   socket.on('call:end', ({ fromCode, toCode }) => {
-    emitToCode(String(toCode || '').toUpperCase(), 'call:ended', {
-      fromCode: String(fromCode || '').toUpperCase()
-    });
+    const me = String(fromCode || '').toUpperCase();
+    const peer = String(toCode || '').toUpperCase();
+    clearPendingCall(peer);
+    clearPendingCall(me);
+    emitToCode(peer, 'call:ended', { fromCode: me });
   });
 
   socket.on('webrtc:offer', ({ fromCode, toCode, offer }) => {
@@ -475,11 +630,10 @@ io.on('connection', socket => {
   });
 });
 
-// Fallback route to index.html
 app.get('*', (req, res) => {
   res.sendFile(path.join(PUBLIC_DIR, 'index.html'));
 });
 
 server.listen(PORT, () => {
-  console.log(`VibeSync full-stack server running on http://localhost:${PORT}`);
+  console.log(`VibeSync full-stack server with Web Push running on http://localhost:${PORT}`);
 });

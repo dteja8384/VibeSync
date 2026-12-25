@@ -212,6 +212,12 @@
           </button>
         </div>
 
+        <!-- One-Tap Background Push Call Alerts Banner (hides once subscribed) -->
+        <div id="push-banner" class="hidden px-3 py-2 bg-amber-50 border-b border-amber-200 flex items-center justify-between gap-2">
+          <div class="text-[11px] font-bold text-amber-900 leading-tight">🔔 Enable Background Call Alerts so calls ring even when closed!</div>
+          <button id="btn-banner-push" type="button" class="px-2.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-[11px] font-extrabold shrink-0 shadow-sm">Enable</button>
+        </div>
+
         <!-- Connect or Call by Unique Code -->
         <div class="p-3 border-b border-slate-100 bg-gradient-to-r from-teal-50/70 to-indigo-50/70">
           <form id="connect-form" class="space-y-2">
@@ -875,6 +881,74 @@
         } catch (e) {}
       }
 
+      function urlBase64ToUint8Array(base64String) {
+        const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+        const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+        const rawData = window.atob(base64);
+        const outputArray = new Uint8Array(rawData.length);
+        for (let i = 0; i < rawData.length; ++i) outputArray[i] = rawData.charCodeAt(i);
+        return outputArray;
+      }
+
+      async function subscribeToWebPush(interactive) {
+        if (!HAS_BACKEND || !state.currentUser) return false;
+        if (!('serviceWorker' in navigator) || !('PushManager' in window) || typeof Notification === 'undefined') {
+          if (interactive) showToast('Push alerts require HTTPS Chrome/Edge/Safari PWA.');
+          return false;
+        }
+        try {
+          let perm = Notification.permission;
+          if (perm !== 'granted' && interactive) {
+            perm = await Notification.requestPermission();
+          }
+          updateNotifStatusUI();
+          if (perm !== 'granted') {
+            document.getElementById('push-banner')?.classList.remove('hidden');
+            return false;
+          }
+          const reg = await navigator.serviceWorker.ready;
+          let sub = await reg.pushManager.getSubscription();
+          if (!sub) {
+            const keyRes = await fetch('/api/push/vapid-public-key');
+            const { publicKey } = await keyRes.json();
+            sub = await reg.pushManager.subscribe({
+              userVisibleOnly: true,
+              applicationServerKey: urlBase64ToUint8Array(publicKey)
+            });
+          }
+          await fetch('/api/push/subscribe', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ code: state.currentUser.code, subscription: sub })
+          });
+          document.getElementById('push-banner')?.classList.add('hidden');
+          if (interactive) showToast('Background Call Alerts Enabled! 🔔 Calls will now ring even when closed.');
+          return true;
+        } catch (err) {
+          if (interactive) showToast('Could not enable Push: ' + err.message);
+          return false;
+        }
+      }
+
+      // Check if app was opened from a Push Notification tap (?incomingCall=...&action=answer)
+      let pendingLaunchCall = null;
+      (function parseLaunchParams() {
+        try {
+          const params = new URLSearchParams(window.location.search);
+          const inc = params.get('incomingCall');
+          if (inc) {
+            pendingLaunchCall = {
+              fromCode: inc.toUpperCase(),
+              fromName: params.get('name') || inc.toUpperCase(),
+              fromInitials: (params.get('name') || inc).slice(0, 2).toUpperCase(),
+              isVideo: params.get('video') === '1',
+              action: params.get('action') || 'ring'
+            };
+            window.history.replaceState({}, document.title, window.location.pathname);
+          }
+        } catch (e) {}
+      })();
+
       function updateNotifStatusUI() {
         const el = document.getElementById('notif-perm-status');
         const dot = document.getElementById('notif-dot');
@@ -975,6 +1049,21 @@
         socket = window.io();
         socket.on('connect', () => {
           socket.emit('register', { code: state.currentUser.code });
+          subscribeToWebPush(false);
+          if (pendingLaunchCall) {
+            const p = pendingLaunchCall;
+            pendingLaunchCall = null;
+            incomingOfferPayload = p;
+            if (p.action === 'answer') {
+              setTimeout(() => document.getElementById('btn-inc-accept')?.click(), 350);
+            } else {
+              document.getElementById('inc-call-type').textContent = p.isVideo ? 'Incoming Code Video Call...' : 'Incoming Code Voice Call...';
+              document.getElementById('inc-avatar').textContent = p.fromInitials;
+              document.getElementById('inc-name').textContent = p.fromName;
+              document.getElementById('inc-code').textContent = `Code: ${p.fromCode}`;
+              document.getElementById('incoming-call-modal').classList.remove('hidden');
+            }
+          }
         });
 
         socket.on('presence:update', ({ code, online }) => {
@@ -1091,9 +1180,19 @@
           }, 900);
         });
 
-        socket.on('call:offline', ({ toCode }) => {
+        socket.on('call:ringing_status', ({ status }) => {
+          const el = document.getElementById('call-status');
+          if (el && status) el.textContent = status;
+        });
+
+        socket.on('call:missed', ({ toCode }) => {
           endActiveCall(false);
-          showToast(`${toCode} is currently offline.`);
+          showToast(`No answer from ${toCode}.`);
+        });
+
+        socket.on('call:offline', ({ toCode, reason }) => {
+          endActiveCall(false);
+          showToast(reason || `${toCode} is currently unavailable.`);
         });
 
         socket.on('call:declined', () => {
@@ -1782,10 +1881,8 @@
         // Notifications & Ringtone Settings
         document.getElementById('btn-notif-center').addEventListener('click', () => { updateNotifStatusUI(); document.getElementById('notif-modal').classList.remove('hidden'); });
         document.getElementById('btn-close-notif').addEventListener('click', () => document.getElementById('notif-modal').classList.add('hidden'));
-        document.getElementById('btn-enable-notif').addEventListener('click', () => {
-          if (typeof Notification === 'undefined') { showToast('Browser notifications unavailable'); return; }
-          Notification.requestPermission().then(res => { updateNotifStatusUI(); showToast(res === 'granted' ? 'Notifications enabled! 🔔' : 'Permission not granted'); }).catch(() => {});
-        });
+        document.getElementById('btn-enable-notif').addEventListener('click', () => subscribeToWebPush(true));
+        document.getElementById('btn-banner-push').addEventListener('click', () => subscribeToWebPush(true));
         document.getElementById('ring-volume').addEventListener('input', e => { document.getElementById('ring-volume-val').textContent = e.target.value + '%'; });
         document.getElementById('btn-preview-incoming').addEventListener('click', () => { playLoudIncomingTune(); showToast('🔊 Incoming Ringtone'); });
         document.getElementById('btn-preview-outgoing').addEventListener('click', () => { playLoudOutgoingRingback(); showToast('📞 Outgoing Ringback'); });
@@ -2005,6 +2102,17 @@
 
         if (HAS_BACKEND && 'serviceWorker' in navigator) {
           navigator.serviceWorker.register('/sw.js').catch(() => {});
+          navigator.serviceWorker.addEventListener('message', ev => {
+            if (ev.data && ev.data.type === 'NOTIFICATION_ACTION') {
+              const d = ev.data.data || {};
+              if (d.type === 'call' && d.fromCode && ev.data.action === 'answer') {
+                incomingOfferPayload = { fromCode: d.fromCode, fromName: d.fromName || d.fromCode, fromInitials: (d.fromName || d.fromCode).slice(0, 2).toUpperCase(), isVideo: !!d.isVideo };
+                document.getElementById('btn-inc-accept')?.click();
+              } else if (d.fromCode) {
+                openChat(d.fromCode, true);
+              }
+            }
+          });
         }
 
         if (state.currentUser && state.rememberLogin) {

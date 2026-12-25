@@ -1,7 +1,7 @@
 {
   "name": "vibesync-messenger",
-  "version": "1.0.0",
-  "description": "VibeSync — No-Number Code-First Messenger with WebRTC Voice & Video Calls, Live Sheet, Whiteboard, Kanban Tasks & Shared Notes",
+  "version": "1.1.0",
+  "description": "VibeSync — No-Number Code-First Messenger with Web Push Background Call Notifications & WebRTC Voice/Video Calls",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"
@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "express": "^4.21.2",
-    "socket.io": "^4.8.1"
+    "socket.io": "^4.8.1",
+    "web-push": "^3.6.7"
   }
 }
